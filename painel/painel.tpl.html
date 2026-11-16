@@ -754,6 +754,41 @@ function listas(){
       '</button>'+
       (aberto?corpoLista(l,idx,it):'')+
     '</div>';
+  }).join('') + linhasDeBases();
+}
+
+// Intellectus e bolsa social no mesmo formato das outras linhas. Os alunos são
+// os mesmos itens da captação — achados pelo RA — então a lista abre com a
+// trilha de pagamento e a situação do Totvs, igual às de cima.
+// A lista pode ter aluno que não entra na captação: quem já era da casa é
+// rematrícula e aparece na renovação. Sem dizer isso, a aba mostra 37 e a
+// linha mostra 36 e ninguém sabe qual está certo.
+function nota(g){
+  const porRa = new Set();
+  cap.listas.forEach(l => l.itens.forEach(i => i.ra && porRa.add(i.ra)));
+  const fora = g.alunos.filter(a => !porRa.has(a.ra)).length;
+  return fora ? ' • ' + fora + (fora === 1 ? ' deles já era da casa e conta na renovação' : ' deles já eram da casa e contam na renovação') : '';
+}
+function linhasDeBases(){
+  if(!BASES || !BASES.grupos) return '';
+  const porRa = new Map();
+  cap.listas.forEach(l => l.itens.forEach(i => { if(i.ra && !porRa.has(i.ra)) porRa.set(i.ra, i); }));
+  return BASES.grupos.map((g, k) => {
+    const it = (uni ? g.alunos.filter(() => g.u === uni) : g.alunos)
+      .map(a => porRa.get(a.ra)).filter(Boolean);
+    if(!it.length) return '';
+    const idx = 'bas' + k, aberto = !!abertos[idx];
+    return '<div class="grupo">'+
+      '<button class="gcab" type="button" data-i="'+idx+'" aria-expanded="'+aberto+'">'+
+        '<span class="chev">&rsaquo;</span>'+
+        '<span><span class="tt"><span class="gchip g-info">'+esc(g.chip)+'</span>'+
+          esc(g.rot || g.t)+'</span>'+
+          '<span class="gdesc">'+esc(g.d)+esc(nota(g))+'</span></span>'+
+        '<span class="qt" style="color:'+KC.info+'">'+nf(it.length)+'</span>'+
+        '<span class="acoes"><span class="verlista">'+(aberto?'FECHAR':'VER LISTA')+'</span></span>'+
+      '</button>'+
+      (aberto?corpoLista({ k:'info', id:idx, t:g.rot||g.t }, idx, it, true):'')+
+    '</div>';
   }).join('');
 }
 // A trilha das duas fontes: pagamento e Totvs.
@@ -776,7 +811,7 @@ function trilha(i){
   return '<span class="trk">'+[g,t].map((c,k)=>
     '<b class="'+c[0]+'" title="'+esc(dica[k])+'">'+c[1]+'</b>').join('')+'</span>';
 }
-function corpoLista(l,idx,it){
+function corpoLista(l,idx,it,semBusca){
   const sitPill=i=>!i.ra
     ? '<span class="pill p-crit">fora do Totvs</span>'
     : '<span class="pill '+(i.efet?'p-ok':/Cancel|Desist/.test(i.sit)?'p-crit':'p-warn')+
@@ -789,8 +824,8 @@ function corpoLista(l,idx,it){
   };
   return '<div class="gcorpo">'+
     '<div class="gctrl">'+
-      '<span class="busca"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg>'+
-      '<input type="search" data-b="'+idx+'" value="'+esc(buscas[l.id]||'')+'" placeholder="Buscar aluno nesta lista…"></span>'+
+      (semBusca ? '<span class="z" style="font-size:12px">lista entregue pela unidade</span>' : '<span class="busca"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg>'+
+      '<input type="search" data-b="'+idx+'" value="'+esc(buscas[l.id]||'')+'" placeholder="Buscar aluno nesta lista…"></span>')+
       '<button class="btn" type="button" data-csv="'+idx+'">Baixar CSV desta lista</button>'+
       '<span class="z" style="font-size:12px">'+nf(it.length)+' aluno'+(it.length===1?'':'s')+'</span>'+
     '</div>'+
@@ -814,7 +849,7 @@ document.getElementById('listas').addEventListener('click',e=>{
 });
 document.getElementById('listas').addEventListener('input',e=>{
   const c=e.target.closest('[data-b]'); if(!c)return;
-  const l=cap.listas[+c.dataset.b];
+  const l=cap.listas[+c.dataset.b]; if(!l) return;
   buscas[l.t]=c.value;
   listas();
   const novo=document.querySelector('[data-b="'+c.dataset.b+'"]');
