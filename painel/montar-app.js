@@ -20,6 +20,11 @@ const ler = p => fs.readFileSync(p, 'utf8');
 const dados = process.argv[2] || path.join(RAIZ, 'dados', 'painel.json');
 const json = ler(dados).replace(/<\//g, '<\\u002f');
 
+// Quem veio de lista de fora (Intellectus, bolsa social). Vai no molde, não nos
+// dados: a importação diária troca os dados e não pode apagar essa marcação.
+const pBases = path.join(RAIZ, 'dados', 'bases-a-parte.json');
+const bases = fs.existsSync(pBases) ? ler(pBases).replace(/<\//g, '<\\u002f') : 'null';
+
 // Reempacota o motor sempre. Já aconteceu de eu mexer no cruzar.js e publicar
 // a página com o motor antigo dentro: os dados vinham do motor novo e a
 // importação da própria página, do velho.
@@ -59,9 +64,12 @@ ${fragmento}</body>
 const põe = (s, marca, valor) => s.replace(marca, () => valor);
 const b64 = s => Buffer.from(s, 'utf8').toString('base64');
 
-const moldeB64 = b64(documento);
-const saidaFrag = põe(põe(fragmento, '__DATA__', json), '__TPL__', moldeB64);
-const saidaDoc = põe(põe(documento, '__DATA__', json), '__TPL__', moldeB64);
+// As bases entram antes do base64: o molde guardado já as carrega.
+const fragComBases = põe(fragmento, '__BASES__', bases);
+const docComBases = põe(documento, '__BASES__', bases);
+const moldeB64 = b64(docComBases);
+const saidaFrag = põe(põe(fragComBases, '__DATA__', json), '__TPL__', moldeB64);
+const saidaDoc = põe(põe(docComBases, '__DATA__', json), '__TPL__', moldeB64);
 
 const a = path.join(RAIZ, 'painel-app.html');
 const b = path.join(RAIZ, 'painel-app.doc.html');
@@ -70,6 +78,7 @@ fs.writeFileSync(b, saidaDoc);
 
 const kb = s => Math.round(s.length / 1024) + ' KB';
 console.log('dados   ', path.basename(dados), kb(json));
+console.log('bases   ', bases === 'null' ? '(nenhuma)' : kb(bases));
 console.log('motor   ', kb(motor));
 console.log('molde   ', kb(documento), '-> base64', kb(moldeB64));
 console.log('->', a, kb(saidaFrag));

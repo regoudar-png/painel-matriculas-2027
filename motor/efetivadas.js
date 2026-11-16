@@ -360,11 +360,43 @@ function fazerBolsistas() {
   return todos;
 }
 
+/* O painel precisa saber quem são, e por RA. O arquivo fica em dados/, fora do
+   repositório, e é injetado na página na montagem — assim a lista sobrevive à
+   importação diária, que refaz os dados mas não o molde. */
+function gravarParaOPainel(intel, bols) {
+  const linha = o => ({ ra: o.cand.ra, nome: o.cand.nome, serie: o.cand.serie,
+    turma: o.cand.turma, sit: o.cand.sit, dt: o.cand.dt || null,
+    cota: o.fin ? o.fin.cota : null,
+    anual: o.fin && o.fin.cheia ? Math.round((o.fin.cheia - o.fin.bolsa) * 100) / 100 : null,
+    pct: o.fin && o.fin.pct ? Math.round(o.fin.pct * 10000) / 10000 : null });
+  const saida = {
+    geradoEm: new Date().toISOString().slice(0, 10),
+    fonte: DIA,
+    grupos: [
+      { id: 'intellectus', chip: 'INTELLECTUS', u: 'BG', nome: 'Intellectus',
+        t: 'Base do Intellectus matriculada em Bangu',
+        d: 'Alunos que vieram de outra escola e estão sendo matriculados em Bangu. ' +
+           'Entram no total da unidade e não são captação de bolsão: a venda não foi feita aqui.',
+        alunos: intel.filter(o => o.efetivada).map(linha) },
+      { id: 'bolsa_social', chip: 'BOLSA SOCIAL', u: 'MD', nome: 'Bolsa social',
+        t: 'Bolsistas sociais de Madureira',
+        d: 'Anuidade zerada ou quase. Contam como matrícula na unidade e não trazem receita: ' +
+           'deixados junto, puxam o ticket médio de Madureira para baixo.',
+        alunos: bols.filter(o => o.efetivada).map(linha) }
+    ]
+  };
+  const destino = path.join(__dirname, '..', 'dados', 'bases-a-parte.json');
+  fs.writeFileSync(destino, JSON.stringify(saida, null, 1));
+  console.log('->', destino, saida.grupos.reduce((s, g) => s + g.alunos.length, 0) + ' alunos');
+}
+
 if (require.main === module) {
   console.log('Totvs de ' + DIA + ': ' + totvs.length + ' matrículas de 2027\n');
   const i = fazerIntellectus();
   console.log('');
   const b = fazerBolsistas();
+  console.log('');
+  gravarParaOPainel(i, b);
   console.log('\nPeso nas unidades:');
   const bangu = totvs.filter(a => /BANGU/i.test(a.uni) && EFETIVOU.has(a.sit)).length;
   const mad = totvs.filter(a => /MADUREIRA/i.test(a.uni) && EFETIVOU.has(a.sit)).length;
