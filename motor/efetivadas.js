@@ -376,14 +376,14 @@ function gravarParaOPainel(intel, bols) {
       { id: 'intellectus', chip: 'INTELLECTUS', u: 'BG', nome: 'Intellectus',
         rot: 'Matrículas concluídas Intellectus (Bangu)',
         t: 'Base do Intellectus matriculada em Bangu',
-        d: 'Alunos que vieram de outra escola e estão sendo matriculados em Bangu. ' +
-           'Entram no total da unidade e não são captação de bolsão: a venda não foi feita aqui.',
+        d: 'Alunos vindos do Intellectus, matriculados em Bangu. Contam nas matrículas da ' +
+           'unidade como qualquer outra; estão reunidos aqui para se poder ver quantas vieram por esse caminho.',
         alunos: intel.filter(o => o.efetivada).map(linha) },
       { id: 'bolsa_social', chip: 'BOLSA SOCIAL', u: 'MD', nome: 'Bolsa social',
         rot: 'Bolsista social (Madureira)',
         t: 'Bolsistas sociais de Madureira',
-        d: 'Anuidade zerada ou quase. Contam como matrícula na unidade e não trazem receita: ' +
-           'deixados junto, puxam o ticket médio de Madureira para baixo.',
+        d: 'Bolsistas sociais de Madureira, com anuidade zerada ou quase. Contam nas matrículas ' +
+           'da unidade; a lista serve para saber quantas são e quanto entra de receita por elas.',
         alunos: bols.filter(o => o.efetivada).map(linha) }
     ]
   };

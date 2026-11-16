@@ -423,7 +423,7 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
 
     <button class="pcard" type="button" id="tab-bas" role="tab" aria-selected="false" aria-controls="pane-bas">
       <div class="pc-top"><span class="sq" style="background:var(--warn)"></span>
-        <span class="nm">Bases à parte</span><span class="fonte" id="basFonte">listas das unidades</span></div>
+        <span class="nm">Listas da unidade</span><span class="fonte" id="basFonte">Intellectus · bolsa social</span></div>
       <div class="pc-mid">
         <span class="pc-big" id="basBig">—</span>
         <span class="pc-meta"><span class="a" id="basA"></span>
@@ -499,14 +499,14 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
   <!-- ================= BASES À PARTE ================= -->
   <div id="pane-bas" role="tabpanel" aria-labelledby="tab-bas" hidden>
     <section style="margin-top:0">
-      <div class="shead"><h2>Alunos que vieram de lista de fora</h2>
+      <div class="shead"><h2>Matrículas vindas de lista da unidade</h2>
         <span class="hint" id="basHint"></span></div>
       <div class="card" id="basLista"></div>
     </section>
 
     <section>
       <div class="shead"><h2>Peso na unidade</h2>
-        <span class="hint">quanto do total da unidade vem dessas listas</span></div>
+        <span class="hint">quanto das matrículas da unidade veio por essas listas</span></div>
       <div class="card scroll"><table>
         <thead><tr><th>Unidade</th><th>Lista</th><th class="num">Da lista</th>
           <th class="num">Captação da unidade</th><th class="num">Peso</th>
@@ -904,7 +904,7 @@ function basesAParte(){
   const n = grupos.reduce((s, g) => s + g.lista.length, 0);
 
   document.getElementById('basBig').textContent = nf(n);
-  document.getElementById('basA').textContent = n === 1 ? 'aluno fora do bolsão' : 'alunos fora do bolsão';
+  document.getElementById('basA').textContent = n === 1 ? 'aluno vindo de lista da unidade' : 'alunos vindos de lista da unidade';
   document.getElementById('basB').textContent = grupos.map(g => g.nome + ' ' + nf(g.lista.length)).join(' · ');
   // A barra compara com as matrículas das unidades que recebem essas listas.
   const base = grupos.reduce((s, g) => s + totalDaUnidade(g.u), 0);
@@ -915,7 +915,7 @@ function basesAParte(){
     ? '<span><b>' + pc.toFixed(1).replace('.', ',') + '%</b> da captação dessas unidades</span>'
     : '<span>sem base de comparação</span>';
   document.getElementById('basHint').textContent =
-    nf(n) + (n === 1 ? ' aluno' : ' alunos') + ' · entram na captação da unidade sem terem vindo do bolsão';
+    nf(n) + (n === 1 ? ' aluno' : ' alunos') + ' · já somados nas matrículas da unidade; aqui dá para ver quantos vieram por essas listas';
 
   document.getElementById('basLista').innerHTML = grupos.map(g => {
     const aberto = !!basAberto[g.id];
