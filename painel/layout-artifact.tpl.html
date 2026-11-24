@@ -448,7 +448,7 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
       <div class="shead"><h2>Placar por unidade</h2>
         <span class="hint">Clique numa unidade para filtrar a página.</span></div>
       <div class="card"><div class="scroll"><table class="sb">
-        <thead><tr><th>#</th><th>Unidade</th><th>Matrículas</th><th>Pendências</th><th>Ticket médio das matrículas</th><th>Base do ticket</th></tr></thead>
+        <thead><tr><th>#</th><th>Unidade</th><th>Matrículas</th><th title="Não virou matrícula e ainda pode virar. Cancelados, desistentes e fora do bolsão ficam fora.">Pendências</th><th>Ticket médio das matrículas</th><th>Base do ticket</th></tr></thead>
         <tbody id="placar"></tbody></table></div>
       </div>
     </section>
@@ -568,7 +568,10 @@ const VAO = {
   pago_sem_totvs:   i => (i.pagoM || i.pagoP) && !i.ra,
   // Pela situação no Totvs, não pela categoria: há aluno Matriculado no Totvs
   // que caiu em outra lista por não ter pagamento localizado. Esse já fechou.
-  totvs_sem_fechar: i => i.ra && !i.matriculado && !i.pre
+  // Cancelado e desistente fica fora: não é pendência, não há o que concluir.
+  // Ele continua inteiro na lista CANCELADO, que é onde se decide estorno ou
+  // retomada.
+  totvs_sem_fechar: i => i.ra && !i.matriculado && !i.pre && i.cat !== 'totvs_cancel'
 };
 function contarEscopo(){
   const todos = [];
@@ -579,6 +582,7 @@ function contarEscopo(){
     totvs: todos.filter(i=>i.ra).length,
     totvsOk: todos.filter(i=>i.ra && (i.matriculado || i.pre)).length,
     vaos: cap.vaos.map(v => todos.filter(VAO[v.f]).length),
+    totvsCancel: todos.filter(i=>i.ra && i.cat==='totvs_cancel').length,
     pagos: todos.filter(i=>i.pagoM||i.pagoP).length,
     pagoM: todos.filter(i=>i.pagoM).length,
     pagoP: todos.filter(i=>i.pagoP && !i.pagoM).length,
@@ -599,7 +603,8 @@ function kpis(){
   const subKpi = k => k.sel.tipo==='pago'
     ? e.pagoM+' Marketplace · '+e.pagoP+' Portal'+(e.parciais?' · '+e.parciais+(e.parciais>1?' parciais':' parcial'):'')
     : k.sel.tipo==='totvs'
-    ? e.totvsOk+' já fecharam · '+(e.totvs-e.totvsOk)+' ainda pendentes'
+    ? e.totvsOk+' já fecharam · '+(e.totvs-e.totvsOk-e.totvsCancel)+' ainda pendentes'+
+      (e.totvsCancel ? ' · '+e.totvsCancel+' cancelados' : '')
     : k.sb;
   const caixa = (k,idx) =>
     '<button class="kpi k-'+k.k+'" type="button" data-k="'+idx+'" aria-pressed="'+(fkpi===idx)+'">'+
@@ -635,13 +640,13 @@ document.getElementById('kpis').addEventListener('click',e=>{
   else if(b){ const idx=+b.dataset.k; fkpi = fkpi===idx ? null : idx; fvao=null; fexig=false; }
   else return;
   desenhar();
-  document.getElementById('list').scrollIntoView({behavior:'smooth',block:'start'});
+  document.getElementById('listas').scrollIntoView({behavior:'smooth',block:'start'});
 });
 document.getElementById('exig').addEventListener('click',e=>{
   if(!e.target.closest('.exig-bt')) return;
   fexig = !fexig; fkpi = null; fvao = null;
   desenhar();
-  document.getElementById('list').scrollIntoView({behavior:'smooth',block:'start'});
+  document.getElementById('listas').scrollIntoView({behavior:'smooth',block:'start'});
 });
 
 /* ---------- placar captação ---------- */
@@ -664,24 +669,30 @@ const brl2 = v => v==null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR',
 // Ranking por matrículas; empate desempata pelo ticket das matrículas.
 // Pendência é tudo que não virou matrícula.
 // Ranking por matrículas; empate desempata pelo ticket das matrículas.
-// Pendência é tudo que não virou matrícula. A barrinha atrás do número é
-// proporcional ao líder — dá escala sem acrescentar coluna.
+// Pendência é o que não virou matrícula e ainda pode virar. Cancelado,
+// desistente e fora do bolsão saem da conta: não há providência a tomar e
+// inflavam a coluna (73 dos 149 da rede em 24/11). A barrinha atrás do número
+// é proporcional ao líder — dá escala sem acrescentar coluna.
 function placar(){
   const linhas = cap.placar.slice().sort((a,b) =>
     b.mat - a.mat || (b.ticketMat||0) - (a.ticketMat||0) || a.nome.localeCompare(b.nome,'pt'));
   const topo = Math.max.apply(null, linhas.map(s=>s.mat)) || 1;
   document.getElementById('placar').innerHTML = linhas.map((s,i) => {
-    const pend = s.tot - s.mat;
+    const pend = s.tot - s.mat - s.cancel - s.fora;
+    const forn = s.cancel ? ' · '+s.cancel+(s.cancel===1?' cancelado fora da conta':' cancelados fora da conta') : '';
     return '<tr data-u="'+s.code+'"'+(i<3?' class="podio"':'')+'>'+
       '<td class="pos">'+(i+1)+'º</td>'+
       '<td><span class="uname"><span class="ucode">'+s.code+'</span>'+esc(s.nome)+'</span></td>'+
       '<td class="mat"><span class="prop" style="width:'+(s.mat/topo*72)+'px"></span>'+
         '<span class="n">'+(s.mat||'·')+'</span></td>'+
-      '<td>'+(pend||'·')+'</td>'+
+      '<td title="'+esc(s.nome+': '+pend+' a resolver'+forn)+'">'+(pend||'·')+'</td>'+
       '<td>'+brl2(s.ticketMat)+'</td>'+cobertura(s.nTicketMat,s.nMat)+'</tr>';
   }).join('') +
     '<tr class="tot"><td></td><td><span class="uname">Rede</span></td>'+
-    '<td>'+cap.matriculados+'</td><td>'+(cap.total-cap.matriculados)+'</td>'+
+    '<td>'+cap.matriculados+'</td>'+
+    (function(){ const pe=cap.placar.reduce((a,p)=>a+(p.tot-p.mat-p.cancel-p.fora),0);
+      const ca=cap.placar.reduce((a,p)=>a+p.cancel,0);
+      return '<td title="Rede: '+pe+' a resolver'+(ca?' · '+ca+' cancelados fora da conta':'')+'">'+pe+'</td>'; })()+
     '<td>'+brl2(cap.ticketMat)+'</td>'+cobertura(
       cap.placar.reduce((a,p)=>a+(p.nTicketMat||0),0),
       cap.placar.reduce((a,p)=>a+(p.nMat||0),0))+'</tr>';

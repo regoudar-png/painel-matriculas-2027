@@ -105,7 +105,10 @@ function montar(r, mktAte, fontes){
     pago_sem_totvs:   i => (i.pagoM || i.pagoP) && !i.ra,
     // Pela situação no Totvs, não pela categoria: há aluno Matriculado no Totvs
     // que caiu em outra lista por não ter pagamento localizado. Ele fechou.
-    totvs_sem_fechar: i => i.ra && !i.matriculado && !i.pre
+    // Cancelado e desistente fica fora: não é pendência, não há o que concluir.
+  // Ele continua inteiro na lista CANCELADO, que é onde se decide estorno ou
+  // retomada.
+  totvs_sem_fechar: i => i.ra && !i.matriculado && !i.pre && i.cat !== 'totvs_cancel'
   };
   // O índice de cada vão acompanha a caixa anterior, que anda uma casa para
   // trás quando a caixa da planilha sai de cena.
@@ -116,7 +119,7 @@ function montar(r, mktAte, fontes){
     { apos:1-d, f:'pago_sem_totvs',   curto:'falta lançar',
       lb:'pagaram a 1ª cota e a unidade ainda não lançou a matrícula no Totvs' },
     { apos:2-d, f:'totvs_sem_fechar', curto:'falta concluir',
-      lb:'já têm RA, mas a situação no Totvs ainda é Pendente, Cancelado ou Desistente' }
+      lb:'já têm RA e a matrícula ainda não foi concluída; cancelados e desistentes ficam fora' }
   ].filter(Boolean).map(v => ({ ...v, v: itens.filter(VAO[v.f]).length }));
 
   /* ---- placar por unidade, ordenado por matriculados ---- */
