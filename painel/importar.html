@@ -100,7 +100,11 @@ var VAGAS = [
   { k:'financeiro',  rot:'Ficha financeira — Totvs',
     dica:'parcelas, baixas, bolsas e mensalidades (a que traz VALOR_BAIXADO e STATUS_BOLETO)', obrigatorio:false },
   { k:'justificativas', rot:'Justificativas das unidades',
-    dica:'por que cada inconsistência continua aberta — a planilha que as unidades preenchem', obrigatorio:false }
+    dica:'por que cada inconsistência continua aberta — a planilha que as unidades preenchem', obrigatorio:false },
+  { k:'intellectus', rot:'Base do Intellectus',
+    dica:'a base inteira que está sendo convertida em Bangu — é conferida contra o Totvs, não contra as marcações', obrigatorio:false },
+  { k:'bolsistas', rot:'Bolsistas sociais — Madureira',
+    dica:'a lista de nomes da unidade', obrigatorio:false }
 ];
 // Reconhecido, mas não usado: o painel não precisa dele. Fica aqui para o
 // arquivo não voltar como "não reconheci" quando alguém o soltar junto.
@@ -125,6 +129,12 @@ function detectar(wb){
   // A única planilha que as unidades escrevem: RA mais Justificativa.
   if(cab.some(function(c){ return /^RA\b/.test(c); }) &&
      cab.some(function(c){ return /^(JUSTIFICATIVA|MOTIVO)/.test(c); })) return 'justificativas';
+  // As listas das unidades: cabeçalho fora da primeira linha, então a busca é
+  // pelo conteúdo das primeiras linhas, não pelo cabeçalho.
+  var topo = (maior.linhas.slice(0, 8) || []).map(function(l){
+    return (l || []).map(function(v){ return String(v == null ? '' : v).trim().toUpperCase(); }).join('|'); }).join(' ~ ');
+  if(/NOME DO ALUNO/.test(topo) && /ATENDIDO/.test(topo) && /LAN[CÇ]ADO/.test(topo)) return 'intellectus';
+  if(/BOLSAS? SOCIAL/.test(topo)) return 'bolsistas';
   if(tem('IDLAN','PLANO DE PAGAMENTO','BOLSA %')) return 'bolsas';
   return null;
 }

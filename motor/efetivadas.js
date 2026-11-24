@@ -24,9 +24,11 @@ const { pasta, colName } = require('./escrever-xlsx.js');
 const { parecenca } = require('./cruzar.js');
 
 const B = 'C:/Users/ti/Desktop/Matrículas 2027/';
-const DIA = process.env.DIA || '16 de novembro';
-const P_CAD = process.env.CADASTRO || (B + DIA + '/Ficha cadastral.XLSX');
-const P_FIN = process.env.FICHA || (B + DIA + '/Ficha financeira.XLSX');
+const PASTA = process.env.PASTA || null;
+const DIA = process.env.DIA ||
+  (PASTA ? require('path').basename(PASTA) : '16 de novembro');
+const P_CAD = process.env.CADASTRO || ((PASTA || (B + DIA)) + '/Ficha cadastral.XLSX');
+const P_FIN = process.env.FICHA || ((PASTA || (B + DIA)) + '/Ficha financeira.XLSX');
 const P_INTEL = process.env.INTELLECTUS || (B + 'Base de alunos_Intellectus_2027.xlsx');
 const P_BOLSA = process.env.BOLSISTAS || (B + 'BOLSISTAS SOCIAIS unidade Madureira 2027.xlsx');
 const SAIDA = process.argv[2] || B;
@@ -49,126 +51,20 @@ const serieDe = s => {
 };
 const TESTE = /\bteste?s?\b/i;
 
-/* ---------------- Totvs ---------------- */
+/* ---------------- Totvs e as listas ---------------- */
 
-const cad = lerPlanilha(P_CAD).abas['0'].linhas;
-const totvs = [];
-for (let i = 1; i < cad.length; i++) {
-  const r = cad[i];
-  if (String(r[3]) !== '2027') continue;
-  const nome = String(r[13] || '').trim();
-  if (!nome || TESTE.test(nome)) continue;
-  totvs.push({ uni: String(r[1] || '').replace(/.*EDUCAC[AÃ]O\s*-?\s*/i, '').trim(),
-    serie: String(r[5] || '').toUpperCase(), turma: r[6] || '', sit: r[9] || '',
-    tipo: r[10] || '', dt: serial(r[11]), ra: r[12] || '', nome, n: norm(nome) });
-}
+// O cruzamento mora em bases-externas.js, compartilhado com a importação feita
+// dentro da página: a regra não pode existir em duas cópias.
+const BX = require('./bases-externas.js');
+const EFETIVOU = BX.EFETIVOU;
 
-const fin = lerPlanilha(P_FIN).abas['0'].linhas;
-const finPorRA = new Map();
-for (let i = 1; i < fin.length; i++) {
-  const r = fin[i]; const ra = r[3]; if (!ra) continue;
-  if (!finPorRA.has(ra)) finPorRA.set(ra, []);
-  finPorRA.get(ra).push(r);
-}
-// O retrato financeiro de um aluno: plano do ano, bolsa e a cota de entrada.
-function financeiro(ra) {
-  const ls = finPorRA.get(ra) || [];
-  if (!ls.length) return { temContrato: false, nMens: 0, cheia: 0, bolsa: 0, pct: 0, cota: 'sem lançamento' };
-  const vivas = ls.filter(r => String(r[47] || '') !== 'Cancelado');
-  const mens = vivas.filter(r => +r[28] >= 1 && +r[28] <= 12 && String(r[31]) === '2027' &&
-    /Mensalidade/i.test(String(r[34])) && !/1ª Cota/i.test(String(r[34])));
-  const cotas = vivas.filter(r => /1ª Cota|Reserva de vaga/i.test(String(r[34])));
-  // A família pode quitar o ano num lançamento só, no serviço "Anuidade": é
-  // contrato completo, sem mensalidade e sem cota de entrada.
-  const anual = vivas.filter(r => /(^|- )Anuidade$/i.test(String(r[34])) && num(r[42]) > 0);
-  const avista = anual.length > 0;
-  const cheia = avista ? anual.reduce((s, r) => s + num(r[42]), 0)
-    : mens.reduce((s, r) => s + num(r[42]), 0) + cotas.reduce((s, r) => s + num(r[42]), 0);
-  const bolsa = vivas.reduce((s, r) => s + num(r[43]), 0);
-  const entrada = avista ? anual : cotas;
-  const pg = entrada.find(r => num(r[44]) > 0 && DATA.test(String(r[45] || '')));
-  return { temContrato: true, nMens: mens.length, avista, cheia, bolsa,
-    pct: cheia ? bolsa / cheia : 0,
-    cota: pg ? (avista ? 'anuidade à vista paga em ' : 'paga em ') + pg[45]
-      : avista ? 'anuidade à vista em aberto'
-      : !cotas.length ? 'sem cota lançada'
-      : cotas.every(r => String(r[47] || '') === 'SEM BOLETO') ? 'sem boleto'
-      : 'em aberto' };
-}
-
-const EFETIVOU = new Set(['Matriculado', 'Reserva de vaga - Matriculado',
-  'Pré-Matriculado', 'Reserva de vaga - Pré-Mat']);
-
-/* ---------------- o pareamento ---------------- */
-
-// Nome igual confirma. Nome parecido só com a série junto; sem série na lista,
-// só a partir de 0,90. O resto é sugestão para a unidade conferir.
-function parear(x, pool) {
-  const ex = pool.filter(a => a.n === x.n);
-  // O aluno pode ter duas linhas de matrícula (trocou de turma, ou ficou uma
-  // pendente para trás). Vale a que está de pé.
-  if (ex.length) {
-    const viva = ex.find(a => EFETIVOU.has(a.sit)) || ex[0];
-    return { st: 'Confirmado', cand: viva, sc: 1, outros: ex.filter(a => a !== viva) };
-  }
-  let melhor = null, sc = 0;
-  for (const a of pool) { const s = parecenca(x.n, a.n); if (s > sc) { sc = s; melhor = a; } }
-  if (!melhor) return { st: 'Não encontrado', cand: null, sc: 0, outros: [] };
-  const mesmaSerie = x.serie && melhor.serie === x.serie;
-  if (sc >= 0.80 && mesmaSerie) return { st: 'Confirmado pelo nome parecido', cand: melhor, sc, outros: [] };
-  if (sc >= 0.90 && !x.serie) return { st: 'Confirmado pelo nome parecido', cand: melhor, sc, outros: [] };
-  if (sc >= 0.70) return { st: 'Conferir', cand: melhor, sc, outros: [] };
-  return { st: 'Não encontrado', cand: null, sc, outros: [] };
-}
-
-
-function analisar(lista, filtroUni) {
-  const pool = totvs.filter(a => filtroUni.test(a.uni));
-  return lista.map(x => {
-    const p = parear(x, pool);
-    const c = p.cand;
-    const f = c && c.ra ? financeiro(c.ra) : null;
-    const achado = /Confirmado/.test(p.st);
-    return { ...x, st: p.st, sc: p.sc, cand: c, fin: f,
-      efetivada: achado && EFETIVOU.has(c.sit) };
-  });
-}
-
-/* ---------------- as duas listas ---------------- */
-
-function lerIntellectus() {
-  const w = lerPlanilha(P_INTEL);
-  const fora = [];
-  for (const k in w.abas) {
-    const a = w.abas[k];
-    if (/conclu/i.test(a.nome)) continue;
-    let cab = -1;
-    a.linhas.forEach((l, i) => { if (l && String(l[0] || '').trim() === 'Nome do aluno') cab = i; });
-    if (cab < 0) continue;
-    for (let i = cab + 1; i < a.linhas.length; i++) {
-      const l = a.linhas[i]; if (!l) continue;
-      const nome = String(l[0] || '').trim(); if (!nome) continue;
-      const tic = v => String(v || '').includes('☑');
-      fora.push({ nome, n: norm(nome), origem: a.nome, turma: String(l[1] || ''),
-        serie: serieDe(l[1]), atendido: tic(l[2]), marcado: tic(l[3]), lancado: tic(l[4]),
-        anuIntel: num(l[5]), desconto: num(l[6]), anuidade: num(l[7]),
-        cotaProp: num(l[8]), mensProp: num(l[9]) });
-    }
-  }
-  return fora;
-}
-
-function lerBolsistas() {
-  const linhas = lerPlanilha(P_BOLSA).abas['0'].linhas;
-  const fora = []; let comecou = false;
-  for (const l of linhas) {
-    const v = String((l || [])[0] || '').trim();
-    if (!v) continue;
-    if (/BOLSAS? SOCIAL/i.test(v)) { comecou = true; continue; }
-    if (comecou) fora.push({ nome: v, n: norm(v), serie: '' });
-  }
-  return fora;
-}
+const totvs = BX.lerTotvs(lerPlanilha(P_CAD));
+const porRA = BX.lerFinanceiro(lerPlanilha(P_FIN));
+const financeiro = ra => BX.financeiro(porRA, ra);
+const analisar = (lista, filtroUni) => BX.analisar(lista, totvs, porRA, filtroUni, parecenca);
+const existe = p => { try { return fs.existsSync(p); } catch (e) { return false; } };
+const lerIntellectus = () => existe(P_INTEL) ? BX.lerIntellectus(lerPlanilha(P_INTEL)) : [];
+const lerBolsistas = () => existe(P_BOLSA) ? BX.lerBolsistas(lerPlanilha(P_BOLSA)) : [];
 
 /* ---------------- planilha ---------------- */
 
@@ -364,32 +260,30 @@ function fazerBolsistas() {
    repositório, e é injetado na página na montagem — assim a lista sobrevive à
    importação diária, que refaz os dados mas não o molde. */
 function gravarParaOPainel(intel, bols) {
-  const linha = o => ({ ra: o.cand.ra, nome: o.cand.nome, serie: o.cand.serie,
-    turma: o.cand.turma, sit: o.cand.sit, dt: o.cand.dt || null,
-    cota: o.fin ? o.fin.cota : null,
-    anual: o.fin && o.fin.cheia ? Math.round((o.fin.cheia - o.fin.bolsa) * 100) / 100 : null,
-    pct: o.fin && o.fin.pct ? Math.round(o.fin.pct * 10000) / 10000 : null });
+  const porId = { intellectus: intel, bolsa_social: bols };
   const saida = {
     geradoEm: new Date().toISOString().slice(0, 10),
     fonte: DIA,
-    grupos: [
-      { id: 'intellectus', chip: 'INTELLECTUS', u: 'BG', nome: 'Intellectus',
-        rot: 'Matrículas concluídas Intellectus (Bangu)',
-        t: 'Base do Intellectus matriculada em Bangu',
-        d: 'Alunos vindos do Intellectus, matriculados em Bangu. Contam nas matrículas da ' +
-           'unidade como qualquer outra; estão reunidos aqui para se poder ver quantas vieram por esse caminho.',
-        alunos: intel.filter(o => o.efetivada).map(linha) },
-      { id: 'bolsa_social', chip: 'BOLSA SOCIAL', u: 'MD', nome: 'Bolsa social',
-        rot: 'Bolsista social (Madureira)',
-        t: 'Bolsistas sociais de Madureira',
-        d: 'Bolsistas sociais de Madureira, com anuidade zerada ou quase. Contam nas matrículas ' +
-           'da unidade; a lista serve para saber quantas são e quanto entra de receita por elas.',
-        alunos: bols.filter(o => o.efetivada).map(linha) }
-    ]
+    grupos: BX.GRUPOS.map(g => ({ id:g.id, chip:g.chip, u:g.u, nome:g.nome, rot:g.rot, t:g.t, d:g.d,
+      naLista: (porId[g.id] || []).length,
+      alunos: (porId[g.id] || []).filter(o => o.efetivada).map(BX.linhaDoPainel) }))
   };
+  // Lista que não veio não zera o grupo: fica a última conferida, com a data
+  // dela à vista no painel. Zerar seria apagar informação boa por descuido.
+  const anterior = path.join(__dirname, '..', 'dados', 'bases-a-parte.json');
+  if (fs.existsSync(anterior)) {
+    const velho = JSON.parse(fs.readFileSync(anterior, 'utf8'));
+    saida.grupos = saida.grupos.map(g => {
+      if (g.naLista) return g;
+      const v = (velho.grupos || []).find(x => x.id === g.id);
+      if (!v || !v.alunos || !v.alunos.length) return g;
+      console.log('   ' + g.nome + ': lista não veio, mantendo a de ' + (velho.geradoEm || '?'));
+      return { ...g, alunos: v.alunos, naLista: v.naLista || v.alunos.length, geradoEm: velho.geradoEm };
+    });
+  }
   const destino = path.join(__dirname, '..', 'dados', 'bases-a-parte.json');
   fs.writeFileSync(destino, JSON.stringify(saida, null, 1));
-  console.log('->', destino, saida.grupos.reduce((s, g) => s + g.alunos.length, 0) + ' alunos');
+  console.log('->', destino, saida.grupos.reduce((s2, g) => s2 + g.alunos.length, 0) + ' alunos');
 }
 
 if (require.main === module) {

@@ -37,6 +37,9 @@ montar = montar
   .replace(/const \{ cruzar, CATEGORIAS[^;]*;\n/, '');
 
 const leitor = ler('ler-xlsx-browser.js');
+// O cruzamento das listas das unidades: o mesmo arquivo do lado do Node.
+let bases = ler('bases-externas.js');
+bases = ateAntesDe(bases, "if (typeof module !== 'undefined' && module.exports)");
 
 const saida = `/* Motor do Painel de Matrículas 2027 — versão do navegador.
    Gerado por motor/empacotar-web.js; não editar à mão. */
@@ -47,6 +50,12 @@ const saida = `/* Motor do Painel de Matrículas 2027 — versão do navegador.
 ${leitor}
 const { lerPlanilhaBuf } = raiz.LerXlsx;
 
+/* ============ listas das unidades ============ */
+// Em escopo próprio: o módulo e o cruzamento têm helpers de mesmo nome.
+const montarBases = (function () {
+${bases}
+return montarBases;
+})();
 /* ============ cruzamento ============ */
 ${cruzar}
 /* ============ montagem do painel ============ */
@@ -58,7 +67,7 @@ ${montar}
 // buf: ArrayBuffer ou Uint8Array. Devolve o JSON que o painel consome.
 async function processar(arquivos, aoAndar) {
   const passo = (n, t) => { if (aoAndar) aoAndar(n, t); };
-  const ordem = ['totvs', 'marketplace', 'financeiro', 'justificativas'];
+  const ordem = ['totvs', 'marketplace', 'financeiro', 'justificativas', 'intellectus', 'bolsistas'];
   const lidos = {};
   let n = 0;
   for (const k of ordem) {
@@ -77,9 +86,18 @@ async function processar(arquivos, aoAndar) {
   const nomeMkt = arquivos.marketplace && arquivos.marketplace.nome;
   const ate = (String(nomeMkt || '').match(/(\\d{4}-\\d{2}-\\d{2})/) || [])[1] || null;
   const nome = k => (arquivos[k] && arquivos[k].nome) || null;
-  return montar(r, ate, { totvs: nome('totvs'), unidades: null,
+  // As listas das unidades são refeitas a cada importação: sem isso a marcação
+  // envelhece junto com o molde, e já mostrou 37 onde havia 63.
+  const saida = montar(r, ate, { totvs: nome('totvs'), unidades: null,
     marketplace: nome('marketplace'), financeiro: nome('financeiro'),
     justificativas: nome('justificativas') });
+  if(lidos.intellectus || lidos.bolsistas){
+    passo(6, 'cruzando as listas das unidades');
+    const b = montarBases({ cad: lidos.totvs, fin: lidos.financeiro,
+      intellectus: lidos.intellectus, bolsistas: lidos.bolsistas }, parecenca, ate || null);
+    saida.bases = { geradoEm: b.geradoEm, fonte: b.fonte, grupos: b.grupos };
+  }
+  return saida;
 }
 
 const api = { processar, cruzar, montar, lerPlanilhaBuf, CATEGORIAS, CODE, ORDER };

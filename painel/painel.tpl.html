@@ -885,9 +885,22 @@ function sufixo(){
 //
 // A marcação vem no molde, não nos dados: a importação diária troca os dados
 // e não apaga quem é de qual lista.
+// A marcação do dia vem nos dados, quando a importação trouxe as listas das
+// unidades. Sem elas, vale a última que ficou gravada no molde — melhor um
+// número de ontem, com a data à vista, do que nenhum.
 const BASES = (() => {
-  try { const e = document.getElementById('bases');
-    return e ? JSON.parse(e.textContent) : null; } catch(e) { return null; }
+  let molde = null;
+  try { const e = document.getElementById('bases'); molde = e ? JSON.parse(e.textContent) : null; } catch(e) {}
+  if(!(D.bases && D.bases.grupos)) return molde;
+  // Grupo por grupo: quem não veio nesta importação fica com a última lista
+  // conferida, em vez de sumir da tela.
+  const velhos = (molde && molde.grupos) || [];
+  const grupos = D.bases.grupos.map(g => {
+    if(g.naLista) return { ...g, geradoEm: D.bases.geradoEm };
+    const v = velhos.find(x => x.id === g.id);
+    return v && v.alunos && v.alunos.length ? { ...v, geradoEm: (molde && molde.geradoEm) || null } : g;
+  });
+  return { ...D.bases, grupos };
 })();
 const basAberto = {};
 
@@ -898,6 +911,15 @@ function basesAParte(){
     if(aba === 'bas') trocarAba('cap');
     return; }
   esconder('tab-bas', true);
+  // A data do cruzamento fica à vista: lista velha some no meio dos números.
+  const fo = document.getElementById('basFonte');
+  if(fo && BASES.geradoEm){
+    const d = BASES.geradoEm.split('-');
+    const atraso = Math.round((Date.parse(D.geradoEm) - Date.parse(BASES.geradoEm)) / 86400000);
+    fo.textContent = 'conferido no Totvs de ' + d[2] + '/' + d[1] +
+      (atraso >= 1 ? ' · ' + atraso + (atraso === 1 ? ' dia atrás' : ' dias atrás') : '');
+    fo.style.color = atraso >= 1 ? 'var(--crit)' : '';
+  }
 
   const noEsc = g => uni ? g.alunos.filter(() => g.u === uni) : g.alunos;
   const grupos = vivos.map(g => ({ ...g, lista: noEsc(g) })).filter(g => g.lista.length);

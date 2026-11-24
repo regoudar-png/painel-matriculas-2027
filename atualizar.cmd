@@ -46,6 +46,13 @@ if errorlevel 1 (
   exit /b 1
 )
 
+echo === Conferindo as listas das unidades no Totvs
+rem  A base inteira do Intellectus e os bolsistas sociais sao procurados no
+rem  Totvs todo dia. O que a unidade marcou na planilha nao decide nada aqui:
+rem  so o Totvs diz quem esta matriculado. Lista que nao veio mantem a ultima.
+node motor\efetivadas.js "%BASE%"
+if errorlevel 1 echo    nao consegui refazer as listas; o painel segue com a ultima
+
 echo.
 node painel\montar-app.js dados\painel.json
 if errorlevel 1 (
