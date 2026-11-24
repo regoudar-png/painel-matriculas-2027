@@ -25,6 +25,12 @@ const json = ler(dados).replace(/<\//g, '<\\u002f');
 const pBases = path.join(RAIZ, 'dados', 'bases-a-parte.json');
 const bases = fs.existsSync(pBases) ? ler(pBases).replace(/<\//g, '<\\u002f') : 'null';
 
+// Os nomes das duas listas moram na página. Elas são fixas — o que muda de um
+// dia para o outro é o Totvs — então a importação traz só os relatórios e o
+// cruzamento é refeito aqui dentro, sem ninguém precisar anexar nada.
+const pListas = path.join(RAIZ, 'dados', 'listas-unidades.json');
+const listas = fs.existsSync(pListas) ? ler(pListas).replace(/<\//g, '<\\u002f') : 'null';
+
 // Reempacota o motor sempre. Já aconteceu de eu mexer no cruzar.js e publicar
 // a página com o motor antigo dentro: os dados vinham do motor novo e a
 // importação da própria página, do velho.
@@ -65,8 +71,8 @@ const põe = (s, marca, valor) => s.replace(marca, () => valor);
 const b64 = s => Buffer.from(s, 'utf8').toString('base64');
 
 // As bases entram antes do base64: o molde guardado já as carrega.
-const fragComBases = põe(fragmento, '__BASES__', bases);
-const docComBases = põe(documento, '__BASES__', bases);
+const fragComBases = põe(põe(fragmento, '__BASES__', bases), '__LISTAS__', listas);
+const docComBases = põe(põe(documento, '__BASES__', bases), '__LISTAS__', listas);
 const moldeB64 = b64(docComBases);
 const saidaFrag = põe(põe(fragComBases, '__DATA__', json), '__TPL__', moldeB64);
 const saidaDoc = põe(põe(docComBases, '__DATA__', json), '__TPL__', moldeB64);
@@ -79,6 +85,7 @@ fs.writeFileSync(b, saidaDoc);
 const kb = s => Math.round(s.length / 1024) + ' KB';
 console.log('dados   ', path.basename(dados), kb(json));
 console.log('bases   ', bases === 'null' ? '(nenhuma)' : kb(bases));
+console.log('listas  ', listas === 'null' ? '(nenhuma)' : kb(listas));
 console.log('motor   ', kb(motor));
 console.log('molde   ', kb(documento), '-> base64', kb(moldeB64));
 console.log('->', a, kb(saidaFrag));

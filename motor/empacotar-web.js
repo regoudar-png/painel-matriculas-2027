@@ -54,7 +54,7 @@ const { lerPlanilhaBuf } = raiz.LerXlsx;
 // Em escopo próprio: o módulo e o cruzamento têm helpers de mesmo nome.
 const montarBases = (function () {
 ${bases}
-return montarBases;
+return Object.assign(montarBases, { lerIntellectus: lerIntellectus, lerBolsistas: lerBolsistas });
 })();
 /* ============ cruzamento ============ */
 ${cruzar}
@@ -91,11 +91,20 @@ async function processar(arquivos, aoAndar) {
   const saida = montar(r, ate, { totvs: nome('totvs'), unidades: null,
     marketplace: nome('marketplace'), financeiro: nome('financeiro'),
     justificativas: nome('justificativas') });
-  if(lidos.intellectus || lidos.bolsistas){
-    passo(6, 'cruzando as listas das unidades');
+  // As listas são fixas e ficam guardadas na página; só se vier planilha nova
+  // é que elas são substituídas. O cruzamento com o Totvs é refeito sempre.
+  const guardadas = arquivos.listasFixas || null;
+  if(lidos.intellectus || lidos.bolsistas || guardadas){
+    passo(6, 'conferindo as listas das unidades no Totvs');
     const b = montarBases({ cad: lidos.totvs, fin: lidos.financeiro,
-      intellectus: lidos.intellectus, bolsistas: lidos.bolsistas }, parecenca, ate || null);
+      intellectus: lidos.intellectus, bolsistas: lidos.bolsistas,
+      listas: guardadas }, parecenca, ate || null);
     saida.bases = { geradoEm: b.geradoEm, fonte: b.fonte, grupos: b.grupos };
+    // Planilha nova substitui a lista guardada; a página grava no molde.
+    if(lidos.intellectus || lidos.bolsistas) saida.listasNovas = {
+      geradoEm: b.geradoEm,
+      intellectus: lidos.intellectus ? montarBases.lerIntellectus(lidos.intellectus) : (guardadas && guardadas.intellectus) || [],
+      bolsistas: lidos.bolsistas ? montarBases.lerBolsistas(lidos.bolsistas) : (guardadas && guardadas.bolsistas) || [] };
   }
   return saida;
 }

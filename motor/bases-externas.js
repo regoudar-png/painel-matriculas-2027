@@ -159,13 +159,13 @@ function analisar(lista, totvs, porRA, filtroUni, parecenca) {
 /* ---------------- o bloco que o painel consome ---------------- */
 
 const GRUPOS = [
-  { id:'intellectus', chip:'INTELLECTUS', u:'BG', nome:'Intellectus',
+  { id:'intellectus', chave:'intellectus', chip:'INTELLECTUS', u:'BG', nome:'Intellectus',
     rot:'Matrículas concluídas Intellectus (Bangu)',
     t:'Base do Intellectus matriculada em Bangu',
     d:'Alunos vindos do Intellectus, matriculados em Bangu. Contam nas matrículas da unidade ' +
       'como qualquer outra; estão reunidos aqui para se poder ver quantas vieram por esse caminho.',
     uni:/BANGU/i, ler:lerIntellectus },
-  { id:'bolsa_social', chip:'BOLSA SOCIAL', u:'MD', nome:'Bolsa social',
+  { id:'bolsa_social', chave:'bolsistas', chip:'BOLSA SOCIAL', u:'MD', nome:'Bolsa social',
     rot:'Bolsista social (Madureira)',
     t:'Bolsistas sociais de Madureira',
     d:'Bolsistas sociais de Madureira, com anuidade zerada ou quase. Contam nas matrículas da ' +
@@ -179,6 +179,12 @@ const linhaDoPainel = o => ({ ra: o.cand.ra, nome: o.cand.nome, serie: o.cand.se
   anual: o.fin && o.fin.cheia ? Math.round((o.fin.cheia - o.fin.bolsa) * 100) / 100 : null,
   pct: o.fin && o.fin.pct ? Math.round(o.fin.pct * 10000) / 10000 : null });
 
+// Os nomes das duas listas, do jeito que vão ficar guardados na página.
+function lerListas(wbIntel, wbBolsa) {
+  return { intellectus: wbIntel ? lerIntellectus(wbIntel) : [],
+    bolsistas: wbBolsa ? lerBolsistas(wbBolsa) : [] };
+}
+
 /**
  * Cruza as listas das unidades com o Totvs do dia.
  *
@@ -189,8 +195,12 @@ const linhaDoPainel = o => ({ ra: o.cand.ra, nome: o.cand.nome, serie: o.cand.se
 function montarBases(fontes, parecenca, fonteNome) {
   const totvs = lerTotvs(fontes.cad);
   const porRA = lerFinanceiro(fontes.fin);
+  const guardadas = fontes.listas || {};
   const grupos = GRUPOS.map(g => {
-    const lista = g.ler(fontes[g.id === 'intellectus' ? 'intellectus' : 'bolsistas']);
+    // A planilha veio nesta importação? Vale ela. Senão, a lista guardada na
+    // página: os nomes são fixos, só o Totvs muda de um dia para o outro.
+    const wb = fontes[g.chave];
+    const lista = wb ? g.ler(wb) : (guardadas[g.chave] || []);
     const todos = lista.length ? analisar(lista, totvs, porRA, g.uni, parecenca) : [];
     return { id:g.id, chip:g.chip, u:g.u, nome:g.nome, rot:g.rot, t:g.t, d:g.d,
       naLista: lista.length,
@@ -203,4 +213,4 @@ function montarBases(fontes, parecenca, fonteNome) {
 
 if (typeof module !== 'undefined' && module.exports)
   module.exports = { montarBases, analisar, lerTotvs, lerFinanceiro, financeiro,
-    lerIntellectus, lerBolsistas, EFETIVOU, norm, serieDe, GRUPOS, linhaDoPainel };
+    lerIntellectus, lerBolsistas, EFETIVOU, norm, serieDe, GRUPOS, linhaDoPainel, lerListas };

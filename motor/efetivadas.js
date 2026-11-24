@@ -283,6 +283,21 @@ function gravarParaOPainel(intel, bols) {
   }
   const destino = path.join(__dirname, '..', 'dados', 'bases-a-parte.json');
   fs.writeFileSync(destino, JSON.stringify(saida, null, 1));
+  // Os nomes também, para a página guardar e cruzar sozinha todo dia: as duas
+  // listas são fixas, não faz sentido anexá-las de novo a cada importação.
+  const nomes = { geradoEm: saida.geradoEm,
+    intellectus: existe(P_INTEL) ? BX.lerIntellectus(lerPlanilha(P_INTEL)) : null,
+    bolsistas: existe(P_BOLSA) ? BX.lerBolsistas(lerPlanilha(P_BOLSA)) : null };
+  const pNomes = path.join(__dirname, '..', 'dados', 'listas-unidades.json');
+  if (nomes.intellectus || nomes.bolsistas) {
+    if (fs.existsSync(pNomes)) {
+      const v = JSON.parse(fs.readFileSync(pNomes, 'utf8'));
+      if (!nomes.intellectus) nomes.intellectus = v.intellectus || [];
+      if (!nomes.bolsistas) nomes.bolsistas = v.bolsistas || [];
+    }
+    fs.writeFileSync(pNomes, JSON.stringify(nomes));
+    console.log('->', pNomes, ((nomes.intellectus||[]).length + (nomes.bolsistas||[]).length) + ' nomes guardados');
+  }
   console.log('->', destino, saida.grupos.reduce((s2, g) => s2 + g.alunos.length, 0) + ' alunos');
 }
 
