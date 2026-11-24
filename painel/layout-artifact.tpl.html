@@ -426,16 +426,6 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
       <div class="pc-legend" id="remLeg"></div>
     </button>
 
-    <button class="pcard" type="button" id="tab-bas" role="tab" aria-selected="false" aria-controls="pane-bas">
-      <div class="pc-top"><span class="sq" style="background:var(--warn)"></span>
-        <span class="nm">Listas da unidade</span><span class="fonte" id="basFonte">Intellectus · bolsa social</span></div>
-      <div class="pc-mid">
-        <span class="pc-big" id="basBig">—</span>
-        <span class="pc-meta"><span class="a" id="basA"></span>
-          <span class="b" id="basB"></span></span></div>
-      <div class="pc-bar" id="basBar"></div>
-      <div class="pc-legend" id="basLeg"></div>
-    </button>
   </div>
 </div>
 
@@ -501,24 +491,6 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
     </section>
   </div>
 
-  <!-- ================= BASES À PARTE ================= -->
-  <div id="pane-bas" role="tabpanel" aria-labelledby="tab-bas" hidden>
-    <section style="margin-top:0">
-      <div class="shead"><h2>Matrículas vindas de lista da unidade</h2>
-        <span class="hint" id="basHint"></span></div>
-      <div class="card" id="basLista"></div>
-    </section>
-
-    <section>
-      <div class="shead"><h2>Peso na unidade</h2>
-        <span class="hint">quanto das matrículas da unidade veio por essas listas</span></div>
-      <div class="card scroll"><table>
-        <thead><tr><th>Unidade</th><th>Lista</th><th class="num">Da lista</th>
-          <th class="num">Captação da unidade</th><th class="num">Peso</th>
-          <th class="num">Anuidade média</th></tr></thead>
-        <tbody id="basPeso"></tbody></table></div>
-    </section>
-  </div>
 
   <footer id="rodape"></footer>
 </main>
@@ -773,8 +745,36 @@ function nota(g){
   const porRa = new Set();
   cap.listas.forEach(l => l.itens.forEach(i => i.ra && porRa.add(i.ra)));
   const fora = g.alunos.filter(a => !porRa.has(a.ra)).length;
-  return fora ? ' • ' + fora + (fora === 1 ? ' deles já era da casa e conta na renovação' : ' deles já eram da casa e contam na renovação') : '';
+  const partes = [];
+  if(fora) partes.push(fora + (fora === 1 ? ' deles já era da casa e conta na renovação'
+    : ' deles já eram da casa e contam na renovação'));
+  // Quando a conferência fica para trás, a data entra no texto: foi assim que
+  // uma lista de oito dias atrás passou despercebida.
+  if(g.geradoEm && D.geradoEm){
+    const dias = Math.round((Date.parse(D.geradoEm) - Date.parse(g.geradoEm)) / 86400000);
+    if(dias >= 1){ const d = g.geradoEm.split('-');
+      partes.push('conferido no Totvs de ' + d[2] + '/' + d[1] + ', ' + dias +
+        (dias === 1 ? ' dia atrás' : ' dias atrás')); }
+  }
+  return partes.length ? ' • ' + partes.join(' • ') : '';
 }
+// As listas das unidades: os nomes são fixos e ficam na página; o que muda é
+// o Totvs, conferido a cada importação. Sem o bloco, não há nada a mostrar.
+const BASES = (() => {
+  let molde = null;
+  try { const e = document.getElementById('bases'); molde = e ? JSON.parse(e.textContent) : null; } catch(e) {}
+  if(!(D.bases && D.bases.grupos)) return molde;
+  // Grupo por grupo: quem não veio nesta importação fica com a última lista
+  // conferida, em vez de sumir da tela.
+  const velhos = (molde && molde.grupos) || [];
+  const grupos = D.bases.grupos.map(g => {
+    if(g.naLista) return { ...g, geradoEm: D.bases.geradoEm };
+    const v = velhos.find(x => x.id === g.id);
+    return v && v.alunos && v.alunos.length ? { ...v, geradoEm: (molde && molde.geradoEm) || null } : g;
+  });
+  return { ...D.bases, grupos };
+})();
+
 function linhasDeBases(){
   if(!BASES || !BASES.grupos) return '';
   const porRa = new Map();
@@ -860,125 +860,7 @@ document.getElementById('listas').addEventListener('input',e=>{
   if(novo){novo.focus();novo.setSelectionRange(novo.value.length,novo.value.length);}
 });
 
-/* ---------- bases à parte ---------- */
 
-// Alunos que chegaram por lista da unidade, não pelo bolsão: a base do
-// Intellectus em Bangu e os bolsistas sociais de Madureira. Eles contam no
-// total da unidade, e é por isso que precisam ficar visíveis à parte — sem
-// isso Bangu parece ter vendido o que recebeu de outra escola.
-//
-// A marcação vem no molde, não nos dados: a importação diária troca os dados
-// e não apaga quem é de qual lista.
-// A marcação do dia vem nos dados, quando a importação trouxe as listas das
-// unidades. Sem elas, vale a última que ficou gravada no molde — melhor um
-// número de ontem, com a data à vista, do que nenhum.
-const BASES = (() => {
-  let molde = null;
-  try { const e = document.getElementById('bases'); molde = e ? JSON.parse(e.textContent) : null; } catch(e) {}
-  if(!(D.bases && D.bases.grupos)) return molde;
-  // Grupo por grupo: quem não veio nesta importação fica com a última lista
-  // conferida, em vez de sumir da tela.
-  const velhos = (molde && molde.grupos) || [];
-  const grupos = D.bases.grupos.map(g => {
-    if(g.naLista) return { ...g, geradoEm: D.bases.geradoEm };
-    const v = velhos.find(x => x.id === g.id);
-    return v && v.alunos && v.alunos.length ? { ...v, geradoEm: (molde && molde.geradoEm) || null } : g;
-  });
-  return { ...D.bases, grupos };
-})();
-const basAberto = {};
-
-function basesAParte(){
-  const esconder = (id, v) => { const e = document.getElementById(id); if(e) e.hidden = !v; };
-  const vivos = BASES && BASES.grupos ? BASES.grupos.filter(g => g.alunos && g.alunos.length) : [];
-  if(!vivos.length){ esconder('tab-bas', false); esconder('pane-bas', false);
-    if(aba === 'bas') trocarAba('cap');
-    return; }
-  esconder('tab-bas', true);
-  // A data do cruzamento fica à vista: lista velha some no meio dos números.
-  const fo = document.getElementById('basFonte');
-  if(fo && BASES.geradoEm){
-    const d = BASES.geradoEm.split('-');
-    const atraso = Math.round((Date.parse(D.geradoEm) - Date.parse(BASES.geradoEm)) / 86400000);
-    fo.textContent = 'conferido no Totvs de ' + d[2] + '/' + d[1] +
-      (atraso >= 1 ? ' · ' + atraso + (atraso === 1 ? ' dia atrás' : ' dias atrás') : '');
-    fo.style.color = atraso >= 1 ? 'var(--crit)' : '';
-  }
-
-  const noEsc = g => uni ? g.alunos.filter(() => g.u === uni) : g.alunos;
-  const grupos = vivos.map(g => ({ ...g, lista: noEsc(g) })).filter(g => g.lista.length);
-  const n = grupos.reduce((s, g) => s + g.lista.length, 0);
-
-  document.getElementById('basBig').textContent = nf(n);
-  document.getElementById('basA').textContent = n === 1 ? 'aluno vindo de lista da unidade' : 'alunos vindos de lista da unidade';
-  document.getElementById('basB').textContent = grupos.map(g => g.nome + ' ' + nf(g.lista.length)).join(' · ');
-  // A barra compara com as matrículas das unidades que recebem essas listas.
-  const base = grupos.reduce((s, g) => s + totalDaUnidade(g.u), 0);
-  const pc = base ? n / base * 100 : 0;
-  document.getElementById('basBar').innerHTML =
-    '<i style="width:' + Math.max(pc, 0.4) + '%;background:var(--warn)"></i>';
-  document.getElementById('basLeg').innerHTML = base
-    ? '<span><b>' + pc.toFixed(1).replace('.', ',') + '%</b> da captação dessas unidades</span>'
-    : '<span>sem base de comparação</span>';
-  document.getElementById('basHint').textContent =
-    nf(n) + (n === 1 ? ' aluno' : ' alunos') + ' · já somados nas matrículas da unidade; aqui dá para ver quantos vieram por essas listas';
-
-  document.getElementById('basLista').innerHTML = grupos.map(g => {
-    const aberto = !!basAberto[g.id];
-    const pagos = g.lista.filter(a => /paga/.test(String(a.cota || ''))).length;
-    return '<div class="erro">' +
-      '<button class="erro-cab" type="button" data-bas="' + esc(g.id) + '" aria-expanded="' + aberto + '">' +
-        '<span class="chip">' + esc(g.chip) + '</span>' +
-        '<span><span class="tt">' + esc(g.t) + '</span>' +
-          '<span class="dd">' + esc(g.d) + '</span></span>' +
-        '<span class="qt">' + nf(g.lista.length) +
-          '<i>' + nf(pagos) + ' com a entrada paga</i></span>' +
-        '<span class="ab">' + (aberto ? 'Fechar' : 'Ver lista') + '</span>' +
-      '</button>' +
-      (aberto ? '<div class="erro-corpo"><div class="erro-rol"><table class="erro-tab"><thead><tr>' +
-        '<th>Aluno</th><th>Série</th><th>Situação no Totvs</th><th>Matriculado em</th>' +
-        '<th>Anuidade líquida</th><th>Bolsa</th><th>Entrada</th>' +
-        '</tr></thead><tbody>' + g.lista.map(a =>
-          '<tr><td><span class="nm">' + esc(a.nome) + '</span>' +
-            '<span class="z">' + esc(a.ra || '') + '</span></td>' +
-            '<td>' + esc(a.serie || '') + '</td>' +
-            '<td>' + esc(a.sit || '') + '</td>' +
-            '<td>' + esc(a.dt || '') + '</td>' +
-            '<td>' + (a.anual ? brl2(a.anual) : '—') + '</td>' +
-            '<td>' + (a.pct ? (a.pct * 100).toFixed(1).replace('.', ',') + '%' : '—') + '</td>' +
-            '<td>' + esc(a.cota || '') + '</td></tr>').join('') +
-        '</tbody></table></div></div>' : '') +
-    '</div>';
-  }).join('');
-
-  document.getElementById('basPeso').innerHTML = grupos.map(g => {
-    const tot = totalDaUnidade(g.u);
-    const anuais = g.lista.map(a => a.anual).filter(v => v);
-    const med = anuais.length ? anuais.reduce((x, y) => x + y, 0) / anuais.length : null;
-    return '<tr><td><span class="uname"><span class="ucode">' + esc(g.u) + '</span>' +
-      esc(CODE[g.u] || g.u) + '</span></td>' +
-      '<td>' + esc(g.nome) + '</td>' +
-      '<td>' + nf(g.lista.length) + '</td>' +
-      '<td>' + (tot ? nf(tot) : '—') + '</td>' +
-      '<td>' + (tot ? (g.lista.length / tot * 100).toFixed(1).replace('.', ',') + '%' : '—') + '</td>' +
-      '<td>' + (med ? brl2(med) : '—') + '</td></tr>';
-  }).join('');
-}
-
-// O denominador é a captação da unidade, não o total de 2027: é lá que esses
-// alunos entram e é lá que distorcem — eles são MATRÍCULA, não rematrícula.
-function totalDaUnidade(u){
-  const p = (cap.placar || []).find(x => x.code === u);
-  return p ? (p.tot || 0) : 0;
-}
-
-document.getElementById('basLista').addEventListener('click', e => {
-  const b = e.target.closest('[data-bas]'); if(!b) return;
-  basAberto[b.dataset.bas] = !basAberto[b.dataset.bas];
-  basesAParte();
-});
-
-/* ---------- renovação ---------- */
 let mzModo='eleg'; // eleg | renov | taxa
 const MODOS=[
   {id:'eleg', rot:'Vagas',      dica:'matriculadas / elegíveis'},
@@ -1098,7 +980,7 @@ document.getElementById('erros').addEventListener('click', ev => {
 /* ---------- abas ---------- */
 function trocarAba(a){
   aba = a;
-  for(const k of ['cap','rem','bas']){
+  for(const k of ['cap','rem']){
     const b = document.getElementById('tab-'+k), p = document.getElementById('pane-'+k);
     if(b) b.setAttribute('aria-selected', String(a===k));
     if(p) p.hidden = a!==k;
@@ -1107,13 +989,13 @@ function trocarAba(a){
   desenhar();
   scrollTo({ top:0, behavior:'smooth' });
 }
-for(const k of ['cap','rem','bas']){
+for(const k of ['cap','rem']){
   const b = document.getElementById('tab-'+k);
   if(b) b.addEventListener('click', () => trocarAba(k));
 }
 
 function desenhar(){
-  chipsUnidade(); panorama(); kpis(); placar(); secaoErros(); listas(); renovacao(); basesAParte();
+  chipsUnidade(); panorama(); kpis(); placar(); secaoErros(); listas(); renovacao();
   document.getElementById('listaHint').textContent =
     (uni?CODE[uni]:'Rede toda')+
     (fkpi!==null?' · '+cap.kpi[fkpi].lb.toLowerCase():'')+
