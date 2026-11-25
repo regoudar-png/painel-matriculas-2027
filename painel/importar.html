@@ -232,7 +232,7 @@ btGerar.addEventListener('click', async function(){
     // As listas do Intellectus e dos bolsistas são fixas e moram na página:
     // não precisam ser anexadas todo dia, só quando mudarem.
     entrada.listasFixas = (function(){
-      try{ var e = document.getElementById('listas');
+      try{ var e = document.getElementById('listas-fixas');
         return e ? JSON.parse(e.textContent) : null; }catch(e){ return null; }
     })();
     novoJson = await MotorPainel.processar(entrada, function(n, t){
@@ -270,7 +270,7 @@ btPub.addEventListener('click', async function(){
     if(listasNovas){
       delete novoJson.listasNovas;
       var lj = JSON.stringify(listasNovas).replace(/<\//g, '<\\u002f');
-      tpl = tpl.replace(/(<script id="listas" type="application\/json">)[\s\S]*?(<\/script>)/,
+      tpl = tpl.replace(/(<script id="listas-fixas" type="application\/json">)[\s\S]*?(<\/script>)/,
         function(_, ab, fe){ return ab + lj + fe; });
     }
     // Os marcadores são montados em pedaços de propósito: se aparecessem

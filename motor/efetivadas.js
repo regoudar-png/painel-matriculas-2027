@@ -25,8 +25,22 @@ const { parecenca } = require('./cruzar.js');
 
 const B = 'C:/Users/ti/Desktop/Matrículas 2027/';
 const PASTA = process.env.PASTA || null;
+// Sem PASTA nem DIA, vale a pasta mais recente que tenha Ficha cadastral — a
+// mesma que o atualizar.cmd escolhe. Antes havia uma data fixa aqui, e o
+// cruzamento do dia conferia a base contra um Totvs velho sem avisar.
+const diaMaisRecente = () => {
+  let melhor = null, quando = 0;
+  for (const d of fs.readdirSync(B, { withFileTypes:true })) {
+    if (!d.isDirectory()) continue;
+    const f = B + d.name + '/Ficha cadastral.XLSX';
+    let st; try { st = fs.statSync(f); } catch (e) { continue; }
+    if (st.mtimeMs > quando) { quando = st.mtimeMs; melhor = d.name; }
+  }
+  if (!melhor) { console.error('Nenhuma pasta com Ficha cadastral em ' + B); process.exit(1); }
+  return melhor;
+};
 const DIA = process.env.DIA ||
-  (PASTA ? require('path').basename(PASTA) : '16 de novembro');
+  (PASTA ? require('path').basename(PASTA) : diaMaisRecente());
 const P_CAD = process.env.CADASTRO || ((PASTA || (B + DIA)) + '/Ficha cadastral.XLSX');
 const P_FIN = process.env.FICHA || ((PASTA || (B + DIA)) + '/Ficha financeira.XLSX');
 const P_INTEL = process.env.INTELLECTUS || (B + 'Base de alunos_Intellectus_2027.xlsx');
