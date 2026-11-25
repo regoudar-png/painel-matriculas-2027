@@ -31,6 +31,36 @@ const bases = fs.existsSync(pBases) ? ler(pBases).replace(/<\//g, '<\\u002f') : 
 const pListas = path.join(RAIZ, 'dados', 'listas-unidades.json');
 const listas = fs.existsSync(pListas) ? ler(pListas).replace(/<\//g, '<\\u002f') : 'null';
 
+// A curva dia a dia. Também mora no molde: cada publicação acrescenta o ponto
+// do dia, e quem reconstrói o passado é o motor/historico.js, uma vez.
+const pSerie = path.join(RAIZ, 'dados', 'historico.json');
+// A série cresce por dois caminhos: aqui, das pastas de relatórios, e na própria
+// página a cada publicação. Um dia importado pela página e sem pasta aqui só
+// existe lá — remontar sem ler a página de volta o apagaria.
+const serieLocal = fs.existsSync(pSerie) ? JSON.parse(ler(pSerie)) : null;
+const serieAnterior = (() => {
+  const p = path.join(RAIZ, 'painel-app.doc.html');
+  if(!fs.existsSync(p)) return null;
+  const s = fs.readFileSync(p, 'utf8');
+  const abre = '<script id="serie-dias" type="application/json">';
+  const i = s.indexOf(abre);
+  if(i < 0) return null;
+  try { return JSON.parse(s.slice(i + abre.length, s.indexOf('</script>', i))); } catch(e) { return null; }
+})();
+const serieJunta = (() => {
+  if(!serieLocal && !serieAnterior) return null;
+  const por = new Map();
+  ((serieAnterior && serieAnterior.dias) || []).forEach(d => por.set(d.d, d));
+  // O recalculado das pastas vale mais que o guardado: ele vem do cruzamento
+  // completo, com os relatórios que a pasta tem hoje.
+  ((serieLocal && serieLocal.dias) || []).forEach(d => por.set(d.d, d));
+  return { geradoEm: (serieLocal || serieAnterior).geradoEm,
+    dias: [...por.values()].sort((a, b) => a.d.localeCompare(b.d)) };
+})();
+const serie = serieJunta ? JSON.stringify(serieJunta).replace(/<\//g, '<\\u002f') : 'null';
+const soDaPagina = serieJunta && serieLocal
+  ? serieJunta.dias.length - serieLocal.dias.length : 0;
+
 // Reempacota o motor sempre. Já aconteceu de eu mexer no cruzar.js e publicar
 // a página com o motor antigo dentro: os dados vinham do motor novo e a
 // importação da própria página, do velho.
@@ -71,8 +101,8 @@ const põe = (s, marca, valor) => s.replace(marca, () => valor);
 const b64 = s => Buffer.from(s, 'utf8').toString('base64');
 
 // As bases entram antes do base64: o molde guardado já as carrega.
-const fragComBases = põe(põe(fragmento, '__BASES__', bases), '__LISTAS__', listas);
-const docComBases = põe(põe(documento, '__BASES__', bases), '__LISTAS__', listas);
+const fragComBases = põe(põe(põe(fragmento, '__BASES__', bases), '__LISTAS__', listas), '__SERIE__', serie);
+const docComBases = põe(põe(põe(documento, '__BASES__', bases), '__LISTAS__', listas), '__SERIE__', serie);
 const moldeB64 = b64(docComBases);
 const saidaFrag = põe(põe(fragComBases, '__DATA__', json), '__TPL__', moldeB64);
 const saidaDoc = põe(põe(docComBases, '__DATA__', json), '__TPL__', moldeB64);
@@ -86,6 +116,9 @@ const kb = s => Math.round(s.length / 1024) + ' KB';
 console.log('dados   ', path.basename(dados), kb(json));
 console.log('bases   ', bases === 'null' ? '(nenhuma)' : kb(bases));
 console.log('listas  ', listas === 'null' ? '(nenhuma)' : kb(listas));
+console.log('curva   ', serie === 'null' ? '(nenhuma)'
+  : serieJunta.dias.length + ' dias, ' + kb(serie) +
+    (soDaPagina > 0 ? ' (' + soDaPagina + ' vindos da página publicada)' : ''));
 console.log('motor   ', kb(motor));
 console.log('molde   ', kb(documento), '-> base64', kb(moldeB64));
 console.log('->', a, kb(saidaFrag));

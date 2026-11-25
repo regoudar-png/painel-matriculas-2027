@@ -201,6 +201,23 @@ function nErro(j, id){
 }
 
 // As listas das unidades, conferidas contra o Totvs desta importação.
+// Quantos dias de curva a página tem hoje e quantos terá depois de publicar.
+function nDias(j, contarHoje){
+  var n = 0, dias = [];
+  try{ var e = document.getElementById('serie-dias');
+    var v = e ? JSON.parse(e.textContent) : null;
+    if(v && v.dias) dias = v.dias; }catch(e){}
+  n = dias.length;
+  if(!contarHoje) return n;
+  var p = pontoDoDia(j);
+  if(!p) return n;
+  return dias.some(function(x){ return x.d === p.d; }) ? n : n + 1;
+}
+function linhaDias(a, b){
+  if(!b) return '';
+  return linhaPrevia('Dias na curva', nDias(a, false), nDias(b, true));
+}
+
 function nLista(x, id){
   var b = x && x.bases && x.bases.grupos;
   if(!b){ try{ b = JSON.parse(document.getElementById('bases').textContent).grupos; }catch(e){ b = null; } }
@@ -211,6 +228,38 @@ function linhasDeListas(a, b){
   if(!(b && b.bases)) return '';
   return linhaPrevia('Intellectus matriculados em Bangu', nLista(a, 'intellectus'), nLista(b, 'intellectus')) +
     linhaPrevia('Bolsistas sociais de Madureira', nLista(a, 'bolsa_social'), nLista(b, 'bolsa_social'));
+}
+
+// Um dia da curva, no formato que o painel desenha: por unidade, para o
+// gráfico obedecer ao chip de unidade como o resto da página.
+function pontoDoDia(j){
+  if(!(j && (j.geradoEm || (j.fontes || {}).mktAte) && j.cap && j.cap.placar)) return null;
+  var pu = function(pl, campo){ var o = {};
+    (pl || []).forEach(function(p){ o[p.code] = p[campo] || 0; }); return o; };
+  var rp = (j.rem && j.rem.placar) || [];
+  // A data do ponto é a do relatório, não a do dia em que se importou.
+  var p = { d: (j.fontes || {}).mktAte || j.geradoEm,
+    cap: pu(j.cap.placar, 'mat'), capPre: pu(j.cap.placar, 'pre'),
+    rem: pu(rp, 'renovados'),     remPre: pu(rp, 'pre') };
+  if(!(j.fontes || {}).marketplace) p.semMkt = true;
+  if(!(j.fontes || {}).financeiro) p.semFin = true;
+  return p;
+}
+function comPontoDoDia(tpl, j){
+  var p = pontoDoDia(j);
+  if(!p) return tpl;
+  var achado = tpl.match(/<script id="serie-dias" type="application\/json">([\s\S]*?)<\/script>/);
+  var dias = [];
+  if(achado){ try{ var velho = JSON.parse(achado[1]);
+    if(velho && velho.dias) dias = velho.dias; }catch(e){} }
+  dias = dias.filter(function(x){ return x && x.d && x.d !== p.d; }).concat([p])
+    .sort(function(a, b){ return a.d.localeCompare(b.d); });
+  // geradoEm é quando a série foi atualizada; a data de cada ponto é a do
+  // relatório que o gerou, e as duas podem ser dias diferentes.
+  var txt = JSON.stringify({ geradoEm: j.geradoEm || p.d, dias: dias }).replace(/<\//g, '<\\u002f');
+  if(!achado) return tpl;
+  return tpl.replace(/(<script id="serie-dias" type="application\/json">)[\s\S]*?(<\/script>)/,
+    function(_, ab, fe){ return ab + txt + fe; });
 }
 
 function linhaPrevia(rot, antes, depois){
@@ -248,6 +297,7 @@ btGerar.addEventListener('click', async function(){
       linhaPrevia('Alunos com duas primeiras cotas', nErro(a, 'cota_duplicada'), nErro(b, 'cota_duplicada')) +
       linhaPrevia('Pagos na Layers sem baixa no Totvs', nErro(a, 'sem_baixa'), nErro(b, 'sem_baixa')) +
       linhasDeListas(a, b) +
+      linhaDias(a, b) +
       '</table></div>';
     aviso('Números conferidos. Publicar substitui o painel para todo mundo que abrir o link.', 'pronto');
     btPub.hidden = false;
@@ -266,6 +316,10 @@ btPub.addEventListener('click', async function(){
     var tpl = deb64(document.getElementById('fonte').textContent.trim());
     // Lista nova substitui a guardada, e tem de entrar no molde ANTES do
     // base64: é o molde que a próxima importação vai reusar.
+    // A curva: o ponto do dia sai dos mesmos placares que a página mostra, e
+    // entra no molde substituindo o ponto da mesma data. É assim que a série
+    // cresce sem ninguém guardar nada à mão.
+    tpl = comPontoDoDia(tpl, novoJson);
     var listasNovas = novoJson.listasNovas || null;
     if(listasNovas){
       delete novoJson.listasNovas;

@@ -13,6 +13,7 @@
   --ok:#009639; --ok-bg:#E7FBF1; --ok-line:#B9E8CE;
   --info:#1C61AC; --info-bg:#EDF4FB; --info-line:#D3E2F1;
   --h0:#EDF4FB; --h1:#D3E2F1; --h2:#A9C8E6; --h3:#7BA9D6; --h4:#4785C2; --h5:#1C61AC;
+  --serie-cap:#009639; --serie-rem:#1C61AC;
   --shadow:0 1px 3px rgba(28,97,172,.10);
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -25,6 +26,7 @@
   --ok:#2FBE76; --ok-bg:#0B2418; --ok-line:#17452C;
   --info:#5FA8E0; --info-bg:#0F2337; --info-line:#1E3E5C;
   --h0:#12293C; --h1:#183A55; --h2:#1F4D70; --h3:#2C648F; --h4:#3D82BE; --h5:#5FA8E0;
+  --serie-cap:#1FA05F; --serie-rem:#3D82BE;
   --shadow:0 1px 3px rgba(0,0,0,.5);
 }}
 :root[data-theme="dark"]{
@@ -37,6 +39,7 @@
   --ok:#2FBE76; --ok-bg:#0B2418; --ok-line:#17452C;
   --info:#5FA8E0; --info-bg:#0F2337; --info-line:#1E3E5C;
   --h0:#12293C; --h1:#183A55; --h2:#1F4D70; --h3:#2C648F; --h4:#3D82BE; --h5:#5FA8E0;
+  --serie-cap:#1FA05F; --serie-rem:#3D82BE;
   --shadow:0 1px 3px rgba(0,0,0,.5);
 }
 *{box-sizing:border-box}
@@ -80,6 +83,40 @@ header.top::after{content:"";display:block;height:3px;
 .btn.pri{background:var(--brand);color:#fff;border-color:var(--brand)}
 .btn.pri:hover{filter:brightness(1.08);color:#fff}
 .btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* ---------- curva dia a dia ---------- */
+/* Linhas de 2px, grade em hairline sólido, marcador de 4,5px com anel da cor da
+   superfície para não se perder onde as linhas cruzam. O rótulo do fim da linha
+   é tinta de texto com um traço da cor ao lado: cor clara não vira letra. */
+.curva{position:relative;padding:14px 14px 6px}
+.curva-leg{display:flex;gap:16px;flex-wrap:wrap;padding:0 2px 8px;font-size:12.5px;color:var(--ink-2)}
+.curva-leg i{display:inline-block;width:14px;height:2px;border-radius:1px;margin-right:6px;
+ vertical-align:3px}
+.curva-plot{position:relative;touch-action:pan-y}
+.curva-plot:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:6px}
+.curva-plot svg{display:block;width:100%;height:auto}
+.curva-plot .grade{stroke:var(--line-2);stroke-width:1}
+.curva-plot .base{stroke:var(--line);stroke-width:1}
+.curva-plot .eixo{fill:var(--faint);font-size:11px;font-variant-numeric:tabular-nums}
+.curva-plot .rot{fill:var(--ink);font-size:12px}
+.curva-plot .rot-z{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.curva-plot .linha{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.curva-plot .fio{stroke:var(--ink-2);stroke-width:1;opacity:.45}
+.curva-plot .guia{stroke:var(--line);stroke-width:1}
+.curva-dica{position:absolute;z-index:5;pointer-events:none;opacity:0;transition:opacity .08s;
+ background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);
+ padding:8px 10px;font-size:12px;min-width:166px}
+.curva-dica.on{opacity:1}
+.curva-dica .dt{font-size:11.5px;color:var(--muted);margin-bottom:5px}
+.curva-dica .ln{display:flex;align-items:baseline;gap:7px;margin-top:3px}
+.curva-dica .ln i{display:inline-block;width:12px;height:2px;border-radius:1px;flex:none;
+ position:relative;top:-3px}
+.curva-dica .vl{font-weight:800;font-variant-numeric:tabular-nums}
+.curva-dica .nm{color:var(--ink-2)}
+.curva-dica .dl{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.curva-dica .obs{margin-top:6px;color:var(--muted);font-size:11px}
+.curva-vazia{padding:18px 2px;color:var(--muted);font-size:12.5px}
+@media (max-width:640px){.curva-leg{font-size:12px}}
 
 /* ---------- panorama ---------- */
 .panorama{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;padding:20px 0 4px}
@@ -439,6 +476,20 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
       <div class="exig" id="exig"></div>
     </section>
 
+    <section id="curva-sec">
+      <div class="shead"><h2>Curva do dia a dia</h2>
+        <span class="hint" id="curvaHint"></span>
+        <div class="acao"><button class="btn" type="button" id="curvaNum" aria-pressed="false"
+          aria-controls="curvaTabela">números</button></div></div>
+      <div class="card curva">
+        <div class="curva-leg" id="curvaLeg"></div>
+        <div class="curva-plot" id="curvaPlot" tabindex="0" role="img"
+          aria-label="Matrículas por dia: captação e renovação"></div>
+        <div class="curva-dica" id="curvaDica" aria-hidden="true"></div>
+        <div class="scroll" id="curvaTabela" hidden></div>
+      </div>
+    </section>
+
     <section>
       <div class="shead"><h2>Placar por unidade</h2>
         <span class="hint">Clique numa unidade para filtrar a página.</span></div>
@@ -493,6 +544,7 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
 <script id="dados" type="application/json">__DATA__</script>
 <script id="bases" type="application/json">__BASES__</script>
 <script id="listas-fixas" type="application/json">__LISTAS__</script>
+<script id="serie-dias" type="application/json">__SERIE__</script>
 <script>
 const D = JSON.parse(document.getElementById('dados').textContent);
 const CODE = D.CODE, ORDER = D.ORDER, cap = D.cap, erros = D.erros || [];
@@ -522,6 +574,282 @@ function panorama(){
   document.getElementById('capLeg').innerHTML = '';
 
 }
+
+/* ---------- curva dia a dia ---------- */
+// A série mora na página e cresce a cada importação: os dias anteriores vêm do
+// bloco guardado e o ponto de hoje é recalculado do painel que está na tela —
+// assim a ponta da curva nunca discorda do cartão ao lado dela.
+// Guardada por unidade porque o chip de unidade filtra a página inteira; uma
+// curva que ignorasse o filtro mentiria junto com ele.
+function cvPontoDeHoje(){
+  if(!(D.geradoEm && cap && cap.placar)) return null;
+  const pu = (pl, campo) => { const o = {};
+    (pl||[]).forEach(p => { o[p.code] = p[campo] || 0; }); return o; };
+  const rp = (D.rem && D.rem.placar) || [];
+  // A data do ponto é a do relatório — o export da Layers carrega a dele no
+  // nome — e só na falta dela a da montagem. Importar o arquivo de ontem não
+  // pode reescrever o dia de hoje.
+  const p = { d: (D.fontes || {}).mktAte || D.geradoEm,
+    cap: pu(cap.placar,'mat'), capPre: pu(cap.placar,'pre'),
+    rem: pu(rp,'renovados'),   remPre: pu(rp,'pre') };
+  // Sem o export da Layers o universo da captação encolhe: o ponto ficaria
+  // abaixo do dia anterior e leria como queda. Marcado, e a linha salta o dia.
+  if(!(D.fontes||{}).marketplace) p.semMkt = true;
+  if(!(D.fontes||{}).financeiro) p.semFin = true;
+  return p;
+}
+const SERIE = (() => {
+  let dias = [];
+  try{ const e = document.getElementById('serie-dias');
+    const j = e ? JSON.parse(e.textContent) : null;
+    if(j && Array.isArray(j.dias)) dias = j.dias;
+  }catch(e){}
+  const h = cvPontoDeHoje();
+  if(h) dias = dias.filter(x => x.d !== h.d).concat([h]);
+  return dias.filter(x => x && x.d).sort((a,b) => a.d.localeCompare(b.d));
+})();
+
+const CV = [
+  { k:'cap', pre:'capPre', nome:'Captação',  cor:'var(--serie-cap)', sem:'semMkt' },
+  { k:'rem', pre:'remPre', nome:'Renovação', cor:'var(--serie-rem)', sem:null }
+];
+// Soma da unidade escolhida, ou da rede toda.
+const cvV = (p, k) => { const o = p[k] || {};
+  if(uni) return o[uni] || 0;
+  let t = 0; for(const c in o) t += o[c] || 0; return t; };
+const cvMs = d => Date.parse(d + 'T12:00:00');
+const CV_SEM = ['dom','seg','ter','qua','qui','sex','sáb'];
+const cvData = d => CV_SEM[new Date(cvMs(d)).getDay()] + ', ' + cvCurto(d);
+const cvCurto = d => { const p = String(d).split('-'); return p[2] + '/' + p[1]; };
+
+let cvFoco = null, cvLargura = 0, cvGeo = null;
+
+function curva(){
+  const leg = document.getElementById('curvaLeg');
+  const plot = document.getElementById('curvaPlot');
+  const hint = document.getElementById('curvaHint');
+  if(!plot) return;
+  hint.textContent = (uni ? CODE[uni] : 'Rede toda') + ' · matrículas efetivadas em cada dia' +
+    (SERIE.length ? ' · ' + SERIE.length + (SERIE.length === 1 ? ' dia' : ' dias') + ' de histórico' : '');
+  leg.innerHTML = CV.map(s => '<span><i style="background:' + s.cor + '"></i>' + esc(s.nome) + '</span>').join('');
+
+  if(SERIE.length < 2){
+    plot.innerHTML = '<div class="curva-vazia">A curva aparece a partir do segundo dia de histórico. ' +
+      'Cada importação acrescenta o ponto do dia.</div>';
+    cvTabela(); return;
+  }
+
+  /* --- geometria --- */
+  const W = Math.max(plot.clientWidth || 900, 300);
+  cvLargura = plot.clientWidth || W;
+  const estreito = W < 560;
+  const L = estreito ? 38 : 46, Rr = estreito ? 52 : 104, T = 10, B = 26;
+  const H = estreito ? 220 : 276;
+  const h = H - T - B, w = W - L - Rr;
+  const t0 = cvMs(SERIE[0].d), t1 = cvMs(SERIE[SERIE.length - 1].d);
+  const px = t => L + (t1 === t0 ? w : (t - t0) / (t1 - t0) * w);
+
+  const series = CV.map(s => Object.assign({}, s, {
+    pts: SERIE.filter(p => !(s.sem && p[s.sem])).map(p => ({ d:p.d, t:cvMs(p.d), v:cvV(p, s.k) })) }));
+  const todos = series.reduce((a, s) => a.concat(s.pts.map(p => p.v)), []);
+  const maxV = Math.max(1, ...todos);
+  // Topo em número redondo: o primeiro passo que fecha a escala em 3 a 6 faixas.
+  const PASSOS = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  let passo = PASSOS[PASSOS.length - 1], faixas = Math.ceil(maxV / passo);
+  for(const p of PASSOS){ const n = Math.ceil(maxV / p);
+    if(n >= 3 && n <= 6){ passo = p; faixas = n; break; } }
+  const topo = faixas * passo;
+  const py = v => T + h - (v / topo) * h;
+
+  /* --- eixo x: dia 1 e 15 de cada mês, mais a ponta --- */
+  const marcas = [];
+  for(let a = Date.UTC(new Date(t0).getUTCFullYear(), new Date(t0).getUTCMonth(), 1, 12);
+      a <= t1; ){
+    const dt = new Date(a);
+    if(a >= t0 && a <= t1 - 3 * 86400000)
+      marcas.push({ ms:a, rot: cvCurto(dt.toISOString().slice(0, 10)) });
+    a = dt.getUTCDate() === 1
+      ? Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), 15, 12)
+      : Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1, 12);
+  }
+  marcas.push({ ms:t1, rot: cvCurto(SERIE[SERIE.length - 1].d), fim:true });
+
+  let g = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" aria-hidden="true">';
+  for(let i = 0; i <= faixas; i++){
+    const v = passo * i, y = py(v);
+    g += '<line class="' + (i ? 'grade' : 'base') + '" x1="' + L + '" y1="' + y + '" x2="' + (L + w) + '" y2="' + y + '"/>' +
+      '<text class="eixo" x="' + (L - 8) + '" y="' + (y + 4) + '" text-anchor="end">' + nf(v) + '</text>';
+  }
+  marcas.forEach(m => { const x = px(m.ms);
+    g += '<text class="eixo" x="' + x + '" y="' + (T + h + 17) + '" text-anchor="' +
+      (m.fim ? 'end' : 'middle') + '">' + m.rot + '</text>'; });
+
+  series.forEach(s => {
+    g += '<path class="linha" d="' +
+      s.pts.map((p, i) => (i ? 'L' : 'M') + px(p.t).toFixed(1) + ' ' + py(p.v).toFixed(1)).join(' ') +
+      '" stroke="' + s.cor + '"/>';
+    const u = s.pts[s.pts.length - 1];
+    s.fim = { x: px(u.t), y: py(u.v), v: u.v };
+  });
+
+  // Rótulo no fim da linha: nome e número em tinta de texto, com um traço da cor
+  // ao lado — cor clara não vira letra. Pontas juntas: afasta e liga por um fio.
+  const ord = series.slice().sort((a, b) => a.fim.y - b.fim.y);
+  if(ord[1].fim.y - ord[0].fim.y < 34){ ord[0].ry = ord[0].fim.y - 10; ord[1].ry = ord[1].fim.y + 14; }
+  series.forEach(s => { if(s.ry == null) s.ry = s.fim.y; });
+  series.forEach(s => {
+    const x = s.fim.x, lx = Math.min(x + 12, W - Rr + 14);
+    if(Math.abs(s.ry - s.fim.y) > 2)
+      g += '<line class="guia" x1="' + (x + 5) + '" y1="' + s.fim.y + '" x2="' + (lx - 2) + '" y2="' + (s.ry - 4) + '"/>';
+    g += '<circle r="4.5" cx="' + x + '" cy="' + s.fim.y + '" fill="' + s.cor +
+      '" stroke="var(--surface)" stroke-width="2"/>' +
+      '<line x1="' + lx + '" y1="' + (s.ry - 11) + '" x2="' + (lx + 11) + '" y2="' + (s.ry - 11) +
+      '" stroke="' + s.cor + '" stroke-width="2" stroke-linecap="round"/>' +
+      (estreito ? '' :
+        '<text class="rot" x="' + (lx + 16) + '" y="' + (s.ry - 7) + '">' + esc(s.nome) + '</text>') +
+      '<text class="rot-z" x="' + lx + '" y="' + (s.ry + (estreito ? 4 : 9)) + '">' + nf(s.fim.v) + '</text>';
+  });
+  g += '</svg>';
+  plot.innerHTML = g;
+  plot.setAttribute('aria-label', 'Matrículas por dia, ' + (uni ? CODE[uni] : 'rede toda') + '. ' +
+    series.map(s => s.nome + ' de ' + nf(s.pts[0].v) + ' em ' + cvCurto(s.pts[0].d) +
+      ' para ' + nf(s.fim.v) + ' em ' + cvCurto(s.pts[s.pts.length - 1].d)).join('. ') +
+    '. Os números estão na tabela ao lado do botão números.');
+  cvGeo = { W, L, Rr, T, h, px, py, series };
+  cvTabela();
+  if(cvFoco != null) cvMostra(cvFoco);
+}
+
+/* O ponteiro aponta para uma data, nunca para uma linha de 2px: acha o dia mais
+   próximo em x e mostra as duas séries de uma vez. */
+function cvIndice(cx){
+  if(!cvGeo) return null;
+  let melhor = null, dist = Infinity;
+  SERIE.forEach((p, i) => { const d = Math.abs(cvGeo.px(cvMs(p.d)) - cx);
+    if(d < dist){ dist = d; melhor = i; } });
+  return melhor;
+}
+function cvMostra(i){
+  const dica = document.getElementById('curvaDica'), plot = document.getElementById('curvaPlot');
+  const svg = plot ? plot.querySelector('svg') : null;
+  if(!cvGeo || !svg || !SERIE[i]) return;
+  cvFoco = i;
+  const p = SERIE[i], cx = cvGeo.px(cvMs(p.d));
+  const NS = 'http://www.w3.org/2000/svg';
+  svg.querySelectorAll('.cursor').forEach(e => e.remove());
+  const fio = document.createElementNS(NS, 'line');
+  fio.setAttribute('class', 'fio cursor');
+  fio.setAttribute('x1', cx); fio.setAttribute('x2', cx);
+  fio.setAttribute('y1', cvGeo.T); fio.setAttribute('y2', cvGeo.T + cvGeo.h);
+  svg.appendChild(fio);
+
+  const linhas = [];
+  cvGeo.series.forEach(s => {
+    const pt = s.pts.filter(x => x.d === p.d)[0];
+    if(!pt){ linhas.push({ s:s, falta:true }); return; }
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('class', 'cursor');
+    c.setAttribute('r', '4.5'); c.setAttribute('cx', cx); c.setAttribute('cy', cvGeo.py(pt.v));
+    c.setAttribute('fill', s.cor);
+    c.setAttribute('stroke', 'var(--surface)'); c.setAttribute('stroke-width', '2');
+    svg.appendChild(c);
+    // Variação desde o dia anterior DA MESMA série: pode não ser o dia anterior
+    // da série toda, porque a captação salta os dias sem Layers.
+    const idx = s.pts.indexOf(pt), ant = idx > 0 ? s.pts[idx - 1] : null;
+    linhas.push({ s:s, v:pt.v, pre:cvV(p, s.pre), delta: ant ? pt.v - ant.v : null,
+      desde: ant ? ant.d : null });
+  });
+
+  // A dica é montada com textContent: nada do dado vira HTML.
+  dica.textContent = '';
+  const add = (cls, txt, pai) => { const e = document.createElement('div');
+    e.className = cls; if(txt != null) e.textContent = txt; (pai || dica).appendChild(e); return e; };
+  add('dt', cvData(p.d) + (p.semFin ? ' · sem a ficha financeira' : ''));
+  linhas.forEach(o => {
+    const ln = add('ln', null);
+    const sw = document.createElement('i'); sw.style.background = o.s.cor; ln.appendChild(sw);
+    if(o.falta){ add('nm', o.s.nome + ' sem dado', ln); return; }
+    add('vl', nf(o.v), ln);
+    add('nm', o.s.nome + (o.pre ? ' · ' + nf(o.pre) + ' pré' : ''), ln);
+    if(o.delta != null) add('dl', (o.delta > 0 ? '+' : '') + nf(o.delta), ln);
+  });
+  if(linhas.some(o => o.falta))
+    add('obs', 'O relatório da Layers não veio nesse dia, e sem ele a captação não tem universo.');
+  const ant = i > 0 ? SERIE[i - 1].d : null;
+  const salto = linhas.filter(o => o.desde && ant && o.desde !== ant)[0];
+  if(salto) add('obs', 'Variação da ' + salto.s.nome.toLowerCase() + ' desde ' +
+    cvCurto(salto.desde) + ', o dia anterior com relatório.');
+
+  const fator = (plot.clientWidth || cvGeo.W) / cvGeo.W;
+  const x = plot.offsetLeft + cx * fator;
+  const larg = dica.offsetWidth || 180;
+  const dir = plot.offsetLeft + (cvGeo.W - cvGeo.Rr) * fator;
+  dica.style.left = Math.max(plot.offsetLeft, x + 14 + larg > dir ? x - 14 - larg : x + 14) + 'px';
+  dica.style.top = (plot.offsetTop + 6) + 'px';
+  dica.classList.add('on');
+}
+function cvLimpa(){
+  const dica = document.getElementById('curvaDica'), plot = document.getElementById('curvaPlot');
+  if(dica) dica.classList.remove('on');
+  cvFoco = null;
+  const svg = plot ? plot.querySelector('svg') : null;
+  if(svg) svg.querySelectorAll('.cursor').forEach(e => e.remove());
+}
+
+/* O gêmeo em tabela: todo valor da curva legível sem passar o mouse. */
+function cvTabela(){
+  const alvo = document.getElementById('curvaTabela');
+  if(!alvo) return;
+  const cel = (p, ant, s) => {
+    const falta = s.sem && p[s.sem];
+    const v = falta ? null : cvV(p, s.k);
+    let dl = '';
+    if(v != null && ant){
+      const a = (s.sem && ant[s.sem]) ? null : cvV(ant, s.k);
+      if(a != null) dl = (v - a > 0 ? '+' : '') + nf(v - a);
+    }
+    return '<td class="num">' + (v == null ? '<span class="z">—</span>' : nf(v)) + '</td>' +
+      '<td class="num z">' + dl + '</td>';
+  };
+  const xs = SERIE.slice().reverse();
+  alvo.innerHTML = '<table class="sb"><thead><tr><th>Dia</th>' +
+    CV.map(s => '<th>' + esc(s.nome) + '</th><th>no dia</th>').join('') + '</tr></thead><tbody>' +
+    xs.map((p, i) => '<tr><td>' + cvData(p.d) + '</td>' +
+      CV.map(s => cel(p, xs[i + 1], s)).join('') + '</tr>').join('') +
+    '</tbody></table>';
+}
+
+(function(){
+  const plot = document.getElementById('curvaPlot');
+  if(!plot) return;
+  const emX = ev => { const r = plot.getBoundingClientRect();
+    return cvGeo ? (ev.clientX - r.left) / (r.width || 1) * cvGeo.W : 0; };
+  plot.addEventListener('pointermove', ev => { const i = cvIndice(emX(ev)); if(i != null) cvMostra(i); });
+  plot.addEventListener('pointerleave', cvLimpa);
+  // O teclado mostra o mesmo que o ponteiro.
+  plot.addEventListener('keydown', ev => {
+    if(!SERIE.length) return;
+    if(ev.key === 'Escape'){ cvLimpa(); return; }
+    const d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+    if(!d) return;
+    ev.preventDefault();
+    const base = cvFoco == null ? (d > 0 ? -1 : SERIE.length) : cvFoco;
+    cvMostra(Math.max(0, Math.min(SERIE.length - 1, base + d)));
+  });
+  plot.addEventListener('blur', cvLimpa);
+  // A largura muda com a janela e ao voltar da outra aba.
+  let tmr = null;
+  if(typeof ResizeObserver === 'function') new ResizeObserver(() => {
+    if(!plot.clientWidth || Math.abs(plot.clientWidth - cvLargura) < 8) return;
+    clearTimeout(tmr); tmr = setTimeout(curva, 80);
+  }).observe(plot);
+  const bt = document.getElementById('curvaNum');
+  if(bt) bt.addEventListener('click', ev => {
+    const t = document.getElementById('curvaTabela'), mostrar = t.hidden;
+    t.hidden = !mostrar;
+    ev.currentTarget.setAttribute('aria-pressed', String(mostrar));
+  });
+})();
 
 /* ---------- filtro de unidade ---------- */
 // O contador do chip é o da aba aberta: pendência na captação, anomalia na
@@ -1023,7 +1351,7 @@ for(const k of ['cap','rem']){
 }
 
 function desenhar(){
-  chipsUnidade(); panorama(); kpis(); placar(); secaoErros(); listas(); renovacao();
+  chipsUnidade(); panorama(); curva(); kpis(); placar(); secaoErros(); listas(); renovacao();
   document.getElementById('listaHint').textContent =
     (uni?CODE[uni]:'Rede toda')+
     (fkpi!==null?' · '+cap.kpi[fkpi].lb.toLowerCase():'')+

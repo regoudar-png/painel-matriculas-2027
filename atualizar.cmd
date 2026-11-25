@@ -53,6 +53,11 @@ rem  so o Totvs diz quem esta matriculado. Lista que nao veio mantem a ultima.
 node motor\efetivadas.js "%BASE%"
 if errorlevel 1 echo    nao consegui refazer as listas; o painel segue com a ultima
 
+echo === Curva do dia a dia
+rem  So os dias que faltam: o passado ja esta calculado em dados\historico.json.
+node motor\historico.js
+if errorlevel 1 echo    nao consegui atualizar a curva; o painel segue com a anterior
+
 echo.
 node painel\montar-app.js dados\painel.json
 if errorlevel 1 (
