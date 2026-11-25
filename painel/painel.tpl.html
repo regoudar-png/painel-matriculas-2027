@@ -560,19 +560,30 @@ let aba='cap', uni=null, fkpi=null, fvao=null, fexig=false, abertos={};
 // Cada cartão mostra uma coisa só: quantas matrículas, contra a meta.
 // Na rede, o cartão compara com a meta do ciclo. Numa unidade, compara com
 // o total de alunos que ela acompanha — não existe meta por unidade.
+// O número grande soma a matrícula fechada e a pré-matrícula: as duas são
+// vaga ocupada para 2027. O que separa uma da outra fica na barra, em duas
+// partes, e na legenda — somar não pode virar esconder.
 function panorama(){
   const e = contarEscopo();
   const meta = uni ? e.total : (cap.previsto || 3100);
-  const pc = meta ? Math.min(100, e.matriculados / meta * 100) : 0;
-  document.getElementById('capBig').textContent = nf(e.matriculados);
+  const feito = e.matriculados + e.pre;
+  const pc = meta ? Math.min(100, feito / meta * 100) : 0;
+  const pcMat = meta ? Math.min(100, e.matriculados / meta * 100) : 0;
+  document.getElementById('capBig').textContent = nf(feito);
   document.getElementById('capA').textContent = uni
     ? 'de ' + nf(meta) + ' no acompanhamento'
     : 'de ' + nf(meta) + ' previstas';
   document.getElementById('capB').textContent = pc.toFixed(1).replace('.', ',') + '%';
   document.getElementById('capBar').innerHTML =
-    '<i style="width:' + Math.max(pc, 0.4) + '%;background:var(--ok)"></i>';
-  document.getElementById('capLeg').innerHTML = '';
+    '<i style="width:' + Math.max(pcMat, 0.4) + '%;background:var(--ok)"></i>' +
+    (e.pre ? '<i style="width:' + Math.max(pc - pcMat, 0.4) + '%;background:var(--ok);opacity:.38"></i>' : '');
+  document.getElementById('capLeg').innerHTML = parteAParte(e.matriculados, e.pre);
+}
 
+// A composição dos dois cartões, na mesma ordem e com as mesmas palavras.
+function parteAParte(feitas, pre){
+  return '<span><b>' + nf(feitas) + '</b> matrículas fechadas</span>' +
+    (pre ? '<span><b>' + nf(pre) + '</b> pré-matriculados</span>' : '');
 }
 
 /* ---------- curva dia a dia ---------- */
@@ -617,6 +628,10 @@ const CV = [
 const cvV = (p, k) => { const o = p[k] || {};
   if(uni) return o[uni] || 0;
   let t = 0; for(const c in o) t += o[c] || 0; return t; };
+// A linha mede o mesmo que o cartão acima dela: fechadas mais pré. Dois
+// números diferentes para a mesma coisa, a um palmo um do outro, seria pior
+// do que não somar. A composição aparece na dica e na tabela.
+const cvTot = (p, s) => cvV(p, s.k) + cvV(p, s.pre);
 const cvMs = d => Date.parse(d + 'T12:00:00');
 const CV_SEM = ['dom','seg','ter','qua','qui','sex','sáb'];
 const cvData = d => CV_SEM[new Date(cvMs(d)).getDay()] + ', ' + cvCurto(d);
@@ -629,7 +644,7 @@ function curva(){
   const plot = document.getElementById('curvaPlot');
   const hint = document.getElementById('curvaHint');
   if(!plot) return;
-  hint.textContent = (uni ? CODE[uni] : 'Rede toda') + ' · matrículas efetivadas em cada dia' +
+  hint.textContent = (uni ? CODE[uni] : 'Rede toda') + ' · matrículas fechadas e pré-matrículas' +
     (SERIE.length ? ' · ' + SERIE.length + (SERIE.length === 1 ? ' dia' : ' dias') + ' de histórico' : '');
   leg.innerHTML = CV.map(s => '<span><i style="background:' + s.cor + '"></i>' + esc(s.nome) + '</span>').join('');
 
@@ -650,7 +665,8 @@ function curva(){
   const px = t => L + (t1 === t0 ? w : (t - t0) / (t1 - t0) * w);
 
   const series = CV.map(s => Object.assign({}, s, {
-    pts: SERIE.filter(p => !(s.sem && p[s.sem])).map(p => ({ d:p.d, t:cvMs(p.d), v:cvV(p, s.k) })) }));
+    pts: SERIE.filter(p => !(s.sem && p[s.sem])).map(p => ({ d:p.d, t:cvMs(p.d),
+      v:cvTot(p, s), feitas:cvV(p, s.k), pre:cvV(p, s.pre) })) }));
   const todos = series.reduce((a, s) => a.concat(s.pts.map(p => p.v)), []);
   const maxV = Math.max(1, ...todos);
   // Topo em número redondo: o primeiro passo que fecha a escala em 3 a 6 faixas.
@@ -712,7 +728,7 @@ function curva(){
   g += '</svg>';
   plot.innerHTML = g;
   plot.setAttribute('aria-label', 'Matrículas por dia, ' + (uni ? CODE[uni] : 'rede toda') + '. ' +
-    series.map(s => s.nome + ' de ' + nf(s.pts[0].v) + ' em ' + cvCurto(s.pts[0].d) +
+    series.map(s => s.nome + ', fechadas mais pré, de ' + nf(s.pts[0].v) + ' em ' + cvCurto(s.pts[0].d) +
       ' para ' + nf(s.fim.v) + ' em ' + cvCurto(s.pts[s.pts.length - 1].d)).join('. ') +
     '. Os números estão na tabela ao lado do botão números.');
   cvGeo = { W, L, Rr, T, h, px, py, series };
@@ -756,8 +772,8 @@ function cvMostra(i){
     // Variação desde o dia anterior DA MESMA série: pode não ser o dia anterior
     // da série toda, porque a captação salta os dias sem Layers.
     const idx = s.pts.indexOf(pt), ant = idx > 0 ? s.pts[idx - 1] : null;
-    linhas.push({ s:s, v:pt.v, pre:cvV(p, s.pre), delta: ant ? pt.v - ant.v : null,
-      desde: ant ? ant.d : null });
+    linhas.push({ s:s, v:pt.v, feitas:pt.feitas, pre:pt.pre,
+      delta: ant ? pt.v - ant.v : null, desde: ant ? ant.d : null });
   });
 
   // A dica é montada com textContent: nada do dado vira HTML.
@@ -770,7 +786,7 @@ function cvMostra(i){
     const sw = document.createElement('i'); sw.style.background = o.s.cor; ln.appendChild(sw);
     if(o.falta){ add('nm', o.s.nome + ' sem dado', ln); return; }
     add('vl', nf(o.v), ln);
-    add('nm', o.s.nome + (o.pre ? ' · ' + nf(o.pre) + ' pré' : ''), ln);
+    add('nm', o.s.nome + (o.pre ? ' · ' + nf(o.feitas) + ' fechadas e ' + nf(o.pre) + ' pré' : ''), ln);
     if(o.delta != null) add('dl', (o.delta > 0 ? '+' : '') + nf(o.delta), ln);
   });
   if(linhas.some(o => o.falta))
@@ -802,18 +818,20 @@ function cvTabela(){
   if(!alvo) return;
   const cel = (p, ant, s) => {
     const falta = s.sem && p[s.sem];
-    const v = falta ? null : cvV(p, s.k);
+    const v = falta ? null : cvTot(p, s);
     let dl = '';
     if(v != null && ant){
-      const a = (s.sem && ant[s.sem]) ? null : cvV(ant, s.k);
+      const a = (s.sem && ant[s.sem]) ? null : cvTot(ant, s);
       if(a != null) dl = (v - a > 0 ? '+' : '') + nf(v - a);
     }
     return '<td class="num">' + (v == null ? '<span class="z">—</span>' : nf(v)) + '</td>' +
-      '<td class="num z">' + dl + '</td>';
+      '<td class="num z">' + dl + '</td>' +
+      '<td class="num z">' + (v == null ? '' : nf(cvV(p, s.k)) + ' + ' + nf(cvV(p, s.pre))) + '</td>';
   };
   const xs = SERIE.slice().reverse();
   alvo.innerHTML = '<table class="sb"><thead><tr><th>Dia</th>' +
-    CV.map(s => '<th>' + esc(s.nome) + '</th><th>no dia</th>').join('') + '</tr></thead><tbody>' +
+    CV.map(s => '<th>' + esc(s.nome) + '</th><th>no dia</th><th>fechadas + pré</th>').join('') +
+    '</tr></thead><tbody>' +
     xs.map((p, i) => '<tr><td>' + cvData(p.d) + '</td>' +
       CV.map(s => cel(p, xs[i + 1], s)).join('') + '</tr>').join('') +
     '</tbody></table>';
@@ -1397,22 +1415,27 @@ function renovacao(){
   esconder('tab-rem', true);
 
   const noEsc = l => uni ? l.filter(i => i.u === uni) : l;
-  const alvo = uni ? (R.placar.find(p => p.code === uni) || { total:0, renovados:0, pre:0, ticket:null, nTicket:0, anomalos:0 }) : R;
-  const base = uni ? alvo.total : R.total;
+  const alvo = uni ? (R.placar.find(p => p.code === uni) || { total:0, elegiveis:0, renovados:0, pre:0, ticket:null, nTicket:0, anomalos:0 }) : R;
+  // Quem pode renovar, tenha mexido ou não. O 'total' antigo contava só quem já
+  // avançou: com a pré somada ao número grande, a conta dava 100% todo dia.
+  const base = (uni ? alvo.elegiveis : R.elegiveis) || (uni ? alvo.total : R.total);
   const renov = uni ? alvo.renovados : R.renovados;
   const pre = uni ? alvo.pre : R.pre;
-  const pc = base ? renov / base * 100 : 0;
-  document.getElementById('remBig').textContent = nf(renov);
-  document.getElementById('remA').textContent = 'de ' + nf(base) + ' com matrícula ativa';
-  document.getElementById('remB').textContent = pc.toFixed(1).replace('.', ',') + '%' +
-    (pre ? ' · ' + nf(pre) + ' pré-matriculados' : '');
+  // Mesma régua do cartão ao lado: o grande soma renovada e pré-matriculada.
+  const feito = renov + pre;
+  const pc = base ? feito / base * 100 : 0;
+  const pcRen = base ? renov / base * 100 : 0;
+  document.getElementById('remBig').textContent = nf(feito);
+  document.getElementById('remA').textContent = 'de ' + nf(base) + ' que podem renovar';
+  document.getElementById('remB').textContent = pc.toFixed(1).replace('.', ',') + '%';
   document.getElementById('remBar').innerHTML =
-    '<i style="width:' + Math.max(pc, 0.4) + '%;background:var(--info)"></i>';
+    '<i style="width:' + Math.max(pcRen, 0.4) + '%;background:var(--info)"></i>' +
+    (pre ? '<i style="width:' + Math.max(pc - pcRen, 0.4) + '%;background:var(--info);opacity:.38"></i>' : '');
   const tk = uni ? alvo.ticket : R.ticket;
   const nt = uni ? alvo.nTicket : R.nTicket;
-  document.getElementById('remLeg').innerHTML = tk
-    ? '<span><b>' + brl2(tk) + '</b> ticket mediano · base de ' + nf(nt) + ' de ' + nf(base) + '</span>'
-    : '<span>ticket sem base de cálculo</span>';
+  document.getElementById('remLeg').innerHTML = parteAParte(renov, pre) +
+    (tk ? '<span><b>' + brl2(tk) + '</b> ticket mediano · base de ' + nf(nt) + ' de ' + nf(feito) + '</span>'
+        : '<span>ticket sem base de cálculo</span>');
 
   /* anomalias — mesma anatomia dos cartões de erro da captação */
   const vivas = R.anomalias.map(a => ({ ...a, lista: noEsc(a.itens) })).filter(a => a.lista.length);

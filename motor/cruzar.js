@@ -1068,10 +1068,14 @@ function montarRenovacao(tv, fin){
   const mediana = v => { if(!v.length) return null; const o = v.slice().sort((x, y) => x - y);
     const m = o.length >> 1; return o.length % 2 ? o[m] : (o[m-1] + o[m]) / 2; };
   const TMIN = 1800, TMAX = 60000;
+  // Quantos alunos a unidade tem para renovar, tenham mexido ou não: é o
+  // denominador honesto da renovação.
+  const elegPorUni = {};
+  (tv.renovacao || []).forEach(a => { elegPorUni[a.code] = (elegPorUni[a.code] || 0) + 1; });
   const placar = ORDER.map(c => {
     const it = alunos.filter(a => a.code === c);
     const tk = it.map(a => a.anual).filter(v => v != null && v >= TMIN && v <= TMAX);
-    return { code: c, nome: CODE[c], total: it.length,
+    return { code: c, nome: CODE[c], total: it.length, elegiveis: elegPorUni[c] || 0,
       renovados: it.filter(a => a.matriculado).length, pre: it.filter(a => a.pre).length,
       anomalos: it.filter(a => a.anomalias.length).length,
       ticket: mediana(tk), nTicket: tk.length };
