@@ -1053,8 +1053,16 @@ document.getElementById('placar').addEventListener('click',e=>{
 // quantidade e distribuição por unidade. Ao abrir, lista TUDO — quem segura a
 // altura da página é a rolagem própria do bloco, não paginação.
 const buscas={};
+// Unidades que ficam fora do total de "Rede toda" nas duas seções de
+// pendência — erros de lançamento e listas por problema. Escolhendo a unidade
+// no chip, tudo aparece; o que muda é só o que a rede soma. Está aqui, numa
+// lista, porque isso é decisão de quem acompanha e muda com o tempo.
+const FORA_DO_TOTAL = ['TJ'];
+const naRede = i => !FORA_DO_TOTAL.includes(i.u);
+const nomesFora = () => FORA_DO_TOTAL.map(c => CODE[c] || c).join(' e ');
+
 function itensDe(l){
-  let it = uni ? l.itens.filter(i=>i.u===uni) : l.itens;
+  let it = uni ? l.itens.filter(i=>i.u===uni) : l.itens.filter(naRede);
   if(fkpi!==null){
     const sel=cap.kpi[fkpi].sel;
     if(sel.tipo==='pago') it = it.filter(i=>i.pagoM||i.pagoP);
@@ -1075,9 +1083,6 @@ function listas(){
   document.getElementById('listas').innerHTML=cap.listas.map((l,idx)=>{
     if(!l.n) return '';
     const it=itensDe(l);
-    const dist=ORDER.map(c=>l.porUni[c]||0);
-    const tot=dist.reduce((a,b)=>a+b,0)||1;
-    const pico=Math.max.apply(null,dist)||1;
     const aberto=!!abertos[idx];
     return '<div class="grupo">'+
       '<button class="gcab" type="button" data-i="'+idx+'" aria-expanded="'+aberto+'">'+
@@ -1238,14 +1243,18 @@ function secaoErros(){
       'Importe de novo com a ficha para os rastreios voltarem.</p></div></div>';
     return;
   }
-  const alvo = e => uni ? e.itens.filter(i => i.u === uni) : e.itens;
+  const alvo = e => uni ? e.itens.filter(i => i.u === uni) : e.itens.filter(naRede);
   const vivos = erros.filter(e => alvo(e).length);
   const total = new Set();
   vivos.forEach(e => alvo(e).forEach(i => total.add(i.ra || i.nome)));
-  document.getElementById('errHint').textContent = vivos.length
+  const foraErros = uni ? 0 : (() => { const s = new Set();
+    erros.forEach(e => e.itens.filter(i => !naRede(i)).forEach(i => s.add(i.ra || i.nome)));
+    return s.size; })();
+  document.getElementById('errHint').textContent = (vivos.length
     ? nf(total.size) + (total.size === 1 ? ' aluno com pendência' : ' alunos com pendência') +
       ' · o mesmo aluno pode estar em mais de uma lista'
-    : 'nenhum erro de lançamento — as unidades zeraram';
+    : 'nenhum erro de lançamento — as unidades zeraram') +
+    (foraErros ? ' · ' + nomesFora() + ' fora deste total (' + nf(foraErros) + ')' : '');
 
   document.getElementById('erros').innerHTML = vivos.length ? vivos.map((e, idx) => {
     const it = alvo(e);
@@ -1353,10 +1362,14 @@ for(const k of ['cap','rem']){
 
 function desenhar(){
   chipsUnidade(); panorama(); curva(); kpis(); placar(); secaoErros(); listas(); renovacao();
+  const foraListas = uni ? 0 : (() => { const s = new Set();
+    cap.listas.forEach(l => l.itens.filter(i => !naRede(i)).forEach(i => s.add(i.ra || i.nome)));
+    return s.size; })();
   document.getElementById('listaHint').textContent =
     (uni?CODE[uni]:'Rede toda')+
     (fkpi!==null?' · '+cap.kpi[fkpi].lb.toLowerCase():'')+
     (fvao!==null?' · '+cap.vaos[fvao].lb:'')+(fexig?' · em exigência':'')+
+    (foraListas ? ' · ' + nomesFora() + ' fora deste total (' + nf(foraListas) + ')' : '')+
     ' · fechadas por padrão; abrem a lista inteira';
 }
 
