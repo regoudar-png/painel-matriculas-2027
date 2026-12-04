@@ -922,7 +922,7 @@ function chipsUnidade(){
     // Na aba do aluno da casa o Américas não entra: fica fora da conferência.
     (casa?ORDER.filter(c=>c!=='AM'):ORDER).map(c=>{const q=conta(c);
       return '<button class="tab" type="button" data-u="'+c+'" aria-pressed="'+(uni===c)+'" title="'+
-      esc(CODE[c])+(casa?' · possíveis irregularidades de aluno da casa':rem?' · alunos com anomalia na renovação':' · pendências na captação')+'">'+
+      esc(CODE[c])+(casa?' · inconsistências de aluno da casa':rem?' · alunos com anomalia na renovação':' · pendências na captação')+'">'+
       '<span class="sq" style="background:'+(q?'var(--crit)':'var(--ok)')+'"></span>'+
       SIGLA[c]+'<span class="c">'+q+'</span></button>';}).join('');
 }
@@ -1510,8 +1510,8 @@ function renovacao(){
 
 /* ---------- aluno da casa lançado como matrícula ---------- */
 // Aba própria. Os botões de unidade são os da barra de cima (contam as
-// possíveis irregularidades quando esta aba está aberta). O filtro separa o que
-// pode ser irregularidade (migrado para captação, RA 2026 a confirmar) do que
+// inconsistências quando esta aba está aberta). O filtro separa as
+// inconsistências (migrado para captação, RA 2026 a confirmar) do que
 // é só duplicata (rematriculado de fato).
 let casaF = 'irreg';
 const CASA_CLASSE = {
@@ -1520,7 +1520,7 @@ const CASA_CLASSE = {
   rematriculado: { t: 'Rematriculado de fato', p: 'p-ok', cor: 'var(--ok)', d: 'tem a rematrícula efetivada; a MATRÍCULA é duplicata e deve ser cancelada' }
 };
 const CASA_FILTRO = {
-  irreg: { t: 'Possível irregularidade', f: i => i.classe !== 'rematriculado' },
+  irreg: { t: 'Inconsistências', f: i => i.classe !== 'rematriculado' },
   rematriculado: { t: 'Rematriculado de fato', f: i => i.classe === 'rematriculado' },
   todos: { t: 'Todos', f: () => true }
 };
@@ -1535,7 +1535,7 @@ function casaSecao(){
   const irreg = casaIrregulares(daUni);
   /* cartão do topo */
   document.getElementById('casaBig').textContent = nf(irreg.length);
-  document.getElementById('casaA').textContent = 'possíveis irregularidades' + (u ? ' · ' + CODE[u] : '');
+  document.getElementById('casaA').textContent = 'inconsistências' + (u ? ' · ' + CODE[u] : '');
   document.getElementById('casaB').textContent = nf(daUni.length - irreg.length) + ' rematriculados de fato';
   document.getElementById('casaLeg').innerHTML = ['migrado', 'ra2026'].map(k =>
     '<span><b>' + daUni.filter(i => i.classe === k).length + '</b> ' + CASA_CLASSE[k].t.toLowerCase() + '</span>').join('');
