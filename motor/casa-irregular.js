@@ -128,6 +128,8 @@ function casaIrregular(cad, fin, mkt, rol, hoje) {
     if (!mats.length) continue;
     const hr = casaHash(ra), ativo = ativos.has(hr), ra26 = ra.slice(0, 4) === 'MT26';
     if (!ativo && !ra26) continue;            // ex-aluno que voltou: é captação de verdade
+    // O Américas fica de fora desta conferência, a pedido da usuária (04/12/2026).
+    if (casaUnidade(T.c(mats[0], 'NOMEFANTASIA') || T.c(mats[0], 'NOME')) === 'AM') continue;
     const m = mats.find(r => T.c(r, 'SITUACAO MATRICULA') === 'Matriculado') || mats[0];
     const rem = rs.filter(r => T.c(r, 'TIPO MATRICULA') === 'REMATRÍCULA');
     const remSt = [...new Set(rem.map(r => T.c(r, 'SITUACAO MATRICULA')))];
