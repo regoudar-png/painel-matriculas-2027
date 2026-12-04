@@ -31,6 +31,11 @@ const bases = fs.existsSync(pBases) ? ler(pBases).replace(/<\//g, '<\\u002f') : 
 const pListas = path.join(RAIZ, 'dados', 'listas-unidades.json');
 const listas = fs.existsSync(pListas) ? ler(pListas).replace(/<\//g, '<\\u002f') : 'null';
 
+// O rol de quem estava ativo em 2026 (motor/casa-rol.js). Mora no molde pelo
+// mesmo motivo das listas: cada importação só o faz crescer.
+const pRol = path.join(RAIZ, 'dados', 'casa-ativos.json');
+const casaRol = fs.existsSync(pRol) ? ler(pRol).replace(/<\//g, '<\\u002f') : 'null';
+
 // A curva dia a dia. Também mora no molde: cada publicação acrescenta o ponto
 // do dia, e quem reconstrói o passado é o motor/historico.js, uma vez.
 const pSerie = path.join(RAIZ, 'dados', 'historico.json');
@@ -101,8 +106,8 @@ const põe = (s, marca, valor) => s.replace(marca, () => valor);
 const b64 = s => Buffer.from(s, 'utf8').toString('base64');
 
 // As bases entram antes do base64: o molde guardado já as carrega.
-const fragComBases = põe(põe(põe(fragmento, '__BASES__', bases), '__LISTAS__', listas), '__SERIE__', serie);
-const docComBases = põe(põe(põe(documento, '__BASES__', bases), '__LISTAS__', listas), '__SERIE__', serie);
+const fragComBases = põe(põe(põe(põe(fragmento, '__BASES__', bases), '__LISTAS__', listas), '__SERIE__', serie), '__CASAROL__', casaRol);
+const docComBases = põe(põe(põe(põe(documento, '__BASES__', bases), '__LISTAS__', listas), '__SERIE__', serie), '__CASAROL__', casaRol);
 const moldeB64 = b64(docComBases);
 const saidaFrag = põe(põe(fragComBases, '__DATA__', json), '__TPL__', moldeB64);
 const saidaDoc = põe(põe(docComBases, '__DATA__', json), '__TPL__', moldeB64);

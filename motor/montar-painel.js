@@ -328,6 +328,18 @@ if (typeof require !== 'undefined' && require.main === module) {
   const d = saida.diag;
   const f2 = v => v == null ? '—' : v.toFixed(2);
 
+  // Aluno da casa lançado como MATRÍCULA. O rol de 2026 sai de dados/casa-ativos.json
+  // (motor/casa-rol.js) e volta acrescido das rematrículas deste export.
+  {
+    const { casaIrregular } = require('./casa-irregular.js');
+    const pRol = path.join(__dirname, '..', 'dados', 'casa-ativos.json');
+    const rol = fs.existsSync(pRol) ? JSON.parse(fs.readFileSync(pRol, 'utf8')) : null;
+    const rc = casaIrregular(_ler(pTotvs), pFin ? _ler(pFin) : null, pMkt ? _ler(pMkt) : null, rol, null);
+    saida.casa = rc.casa;
+    fs.writeFileSync(pRol, JSON.stringify(Object.assign({}, rol || {}, rc.rol)));
+    console.log('casa como matrícula:', rc.casa ? rc.casa.itens.length : 0, 'alunos');
+  }
+
   const destino = path.join(__dirname, '..', 'dados', 'painel.json');
   fs.mkdirSync(path.dirname(destino), { recursive: true });
   fs.writeFileSync(destino, JSON.stringify(saida));

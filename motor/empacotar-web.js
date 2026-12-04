@@ -36,6 +36,10 @@ montar = montar
   .replace("const path = require('path');\n", '')
   .replace(/const \{ cruzar, CATEGORIAS[^;]*;\n/, '');
 
+/* ---- casa-irregular.js ---- */
+let casa = ler('casa-irregular.js');
+casa = ateAntesDe(casa, "if (typeof module !== 'undefined' && module.exports)");
+
 const leitor = ler('ler-xlsx-browser.js');
 // O cruzamento das listas das unidades: o mesmo arquivo do lado do Node.
 let bases = ler('bases-externas.js');
@@ -55,6 +59,12 @@ const { lerPlanilhaBuf } = raiz.LerXlsx;
 const montarBases = (function () {
 ${bases}
 return Object.assign(montarBases, { lerIntellectus: lerIntellectus, lerBolsistas: lerBolsistas });
+})();
+/* ============ aluno da casa lançado como matrícula ============ */
+// Em escopo próprio, pelo mesmo motivo das listas.
+const casaIrregular = (function () {
+${casa}
+return casaIrregular;
 })();
 /* ============ cruzamento ============ */
 ${cruzar}
@@ -91,6 +101,11 @@ async function processar(arquivos, aoAndar) {
   const saida = montar(r, ate, { totvs: nome('totvs'), unidades: null,
     marketplace: nome('marketplace'), financeiro: nome('financeiro'),
     justificativas: nome('justificativas') });
+  // Aluno da casa lançado como MATRÍCULA. O rol de quem estava ativo em 2026
+  // mora na página e só cresce; a página grava o novo no molde ao publicar.
+  const rc = casaIrregular(lidos.totvs, lidos.financeiro, lidos.marketplace, arquivos.casaRol || null, null);
+  saida.casa = rc.casa;
+  saida.casaRolNovo = rc.rol;
   // As listas são fixas e ficam guardadas na página; só se vier planilha nova
   // é que elas são substituídas. O cruzamento com o Totvs é refeito sempre.
   const guardadas = arquivos.listasFixas || null;
