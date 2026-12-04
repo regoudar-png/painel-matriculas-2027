@@ -40,18 +40,24 @@ function casaAba(wb, exige) {
   return null;
 }
 
-// Rol compacto: { MT25: "186008 180308 …" } — 7 mil RAs cabem em ~50 KB.
+// O rol não guarda RA: a página é pública. Guarda uma impressão digital de
+// cada RA (FNV-1a de 32 bits, 7 caracteres), que só serve para comparar: a
+// página calcula a do RA de hoje e procura no rol. Colisão entre 5 mil alunos
+// em 4 bilhões de valores não acontece na prática.
+function casaHash(ra) {
+  const s = 'matriz-casa|' + String(ra).trim().toUpperCase();
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36).padStart(7, '0');
+}
+const casaChave = k => /^MT\d/.test(k) ? casaHash(k) : k;   // rol antigo, com RA
 function casaDesempacotar(rol) {
   const s = new Set();
-  if (rol && rol.ras) for (const p in rol.ras) String(rol.ras[p]).split(' ').forEach(n => n && s.add(p + n));
+  if (rol && rol.h) String(rol.h).split(' ').forEach(x => x && s.add(x));
+  if (rol && rol.ras) for (const p in rol.ras) String(rol.ras[p]).split(' ').forEach(n => n && s.add(casaHash(p + n)));
   return s;
 }
-function casaEmpacotar(set) {
-  const g = {};
-  [...set].sort().forEach(ra => { const p = ra.slice(0, 4); (g[p] = g[p] || []).push(ra.slice(4)); });
-  for (const p in g) g[p] = g[p].join(' ');
-  return g;
-}
+const casaEmpacotar = set => [...set].sort().join(' ');
 const casaSerial = v => { const n = +v; if (!n || n < 30000) return null;
   const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 864e5);
   return d.toISOString().slice(0, 10); };
@@ -81,13 +87,14 @@ function casaIrregular(cad, fin, mkt, rol, hoje) {
   // ainda existia naquela data. Só esses ganham registro — guardar a data de
   // todos seriam 7 mil entradas.
   const ativos = casaDesempacotar(rol);
-  const vistas = Object.assign({}, (rol && rol.vistas) || {});
+  const vistas = {};
+  for (const k in ((rol && rol.vistas) || {})) vistas[casaChave(k)] = rol.vistas[k];
   const temRem = new Set();
   for (const [ra, rs] of porRA)
-    if (rs.some(r => T.c(r, 'TIPO MATRICULA') === 'REMATRÍCULA')) temRem.add(ra);
+    if (rs.some(r => T.c(r, 'TIPO MATRICULA') === 'REMATRÍCULA')) temRem.add(casaHash(ra));
   if (rol && rol.geradoEm && rol.geradoEm < hoje)
-    for (const ra of ativos) if (!temRem.has(ra) && !vistas[ra]) vistas[ra] = casaBr(rol.geradoEm);
-  temRem.forEach(ra => { ativos.add(ra); delete vistas[ra]; });
+    for (const h of ativos) if (!temRem.has(h) && !vistas[h]) vistas[h] = casaBr(rol.geradoEm);
+  temRem.forEach(h => { ativos.add(h); delete vistas[h]; });
 
   // Financeiro: contratos de MATRÍCULA do aluno — 1ª cota paga e bolsas.
   const F = casaAba(fin, ['RA', 'TIPO MATRICULA', 'CODCONTRATO', 'SERVICO', 'VALOR_BAIXADO']);
@@ -119,7 +126,7 @@ function casaIrregular(cad, fin, mkt, rol, hoje) {
     const mats = rs.filter(r => T.c(r, 'TIPO MATRICULA') === 'MATRÍCULA' && casaEfetiva(T.c(r, 'SITUACAO MATRICULA'))
       && String(T.c(r, 'CURSO') || '').trim() !== 'CCT' && !/semi-?integral/i.test(String(T.c(r, 'GRADE') || '')));
     if (!mats.length) continue;
-    const ativo = ativos.has(ra), ra26 = ra.slice(0, 4) === 'MT26';
+    const hr = casaHash(ra), ativo = ativos.has(hr), ra26 = ra.slice(0, 4) === 'MT26';
     if (!ativo && !ra26) continue;            // ex-aluno que voltou: é captação de verdade
     const m = mats.find(r => T.c(r, 'SITUACAO MATRICULA') === 'Matriculado') || mats[0];
     const rem = rs.filter(r => T.c(r, 'TIPO MATRICULA') === 'REMATRÍCULA');
@@ -133,7 +140,7 @@ function casaIrregular(cad, fin, mkt, rol, hoje) {
       motivo = 'Rematrícula ficou ' + remSt.join('/') + '. A MATRÍCULA nova é que carrega o aluno';
     } else if (ativo) {
       classe = 'migrado';
-      motivo = 'Rematrícula apagada do Totvs' + (vistas[ra] ? ': vista até ' + vistas[ra] : '') + '. Aberta uma MATRÍCULA nova';
+      motivo = 'Rematrícula apagada do Totvs' + (vistas[hr] ? ': vista até ' + vistas[hr] : '') + '. Aberta uma MATRÍCULA nova';
     } else {
       classe = 'ra2026';
       motivo = 'RA de 2026 sem linha de rematrícula em nenhum export desde 29/08. Confirmar se estudou em 2026';
@@ -161,9 +168,9 @@ function casaIrregular(cad, fin, mkt, rol, hoje) {
 
   return {
     casa: { geradoEm: hoje, nAtivos: ativos.size, itens, porUni },
-    rol: { geradoEm: (rol && rol.geradoEm > hoje) ? rol.geradoEm : hoje, ras: casaEmpacotar(ativos), vistas }
+    rol: { geradoEm: (rol && rol.geradoEm > hoje) ? rol.geradoEm : hoje, v: 2, h: casaEmpacotar(ativos), vistas }
   };
 }
 
 if (typeof module !== 'undefined' && module.exports)
-  module.exports = { casaIrregular, casaEmpacotar, casaDesempacotar };
+  module.exports = { casaIrregular, casaEmpacotar, casaDesempacotar, casaHash };

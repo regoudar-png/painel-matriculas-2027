@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { lerPlanilha } = require('./ler-xlsx.js');
-const { casaEmpacotar } = require('./casa-irregular.js');
+const { casaEmpacotar, casaHash } = require('./casa-irregular.js');
 
 const BASE = process.argv[2] || 'C:/Users/ti/Desktop/Matrículas 2027';
 const MES = { janeiro: 1, fevereiro: 2, 'março': 3, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7,
@@ -48,10 +48,10 @@ const ultimo = retratos[retratos.length - 1];
 const ativos = new Set(), visto = new Map();
 for (const r of retratos) for (const [ra, st] of r.rem) { ativos.add(ra); visto.set(ra, { dia: r.dia, st: [...st] }); }
 const vistas = {};
-for (const ra of ativos) if (!ultimo.rem.has(ra)) { const v = visto.get(ra); vistas[ra] = br(v.dia) + ' (' + v.st.join('/') + ')'; }
+for (const ra of ativos) if (!ultimo.rem.has(ra)) { const v = visto.get(ra); vistas[casaHash(ra)] = br(v.dia) + ' (' + v.st.join('/') + ')'; }
 
 const saida = { geradoEm: ultimo.dia, desde: retratos[0].dia, retratos: retratos.length,
-  ras: casaEmpacotar(ativos), vistas };
+  v: 2, h: casaEmpacotar(new Set([...ativos].map(casaHash))), vistas };
 const destino = path.join(__dirname, '..', 'dados', 'casa-ativos.json');
 fs.writeFileSync(destino, JSON.stringify(saida));
 console.log(ativos.size, 'alunos ativos em 2026 ·', Object.keys(vistas).length, 'com a rematrícula apagada ·',

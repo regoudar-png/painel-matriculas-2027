@@ -387,8 +387,6 @@ tr.tot td{background:var(--ok-bg);color:var(--ink);border-top:2px solid var(--ok
 .erro-tab .z{display:block;color:var(--faint);font-size:11px}
 .casa-def{font-size:12.5px;color:var(--muted);margin:-4px 0 12px;max-width:820px}
 .casa-def b{color:var(--ink-2)}
-#casaUni .tab{min-width:52px;justify-content:center}
-#casaUni .tab[disabled]{opacity:.45;cursor:default}
 .casa-res{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .casa-res .k{flex:1;min-width:190px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .casa-res .k b{display:block;font-family:Poppins,"Century Gothic",sans-serif;font-size:22px;line-height:1.2}
@@ -472,6 +470,16 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
       <div class="pc-legend" id="remLeg"></div>
     </button>
 
+    <button class="pcard" type="button" id="tab-casa" role="tab" aria-selected="false" aria-controls="pane-casa">
+      <div class="pc-top"><span class="sq" style="background:var(--crit)"></span>
+        <span class="nm">Aluno da casa como matrícula</span><span class="fonte">Totvs · Financeiro</span></div>
+      <div class="pc-mid">
+        <span class="pc-big" id="casaBig">—</span>
+        <span class="pc-meta"><span class="a" id="casaA"></span>
+          <span class="b" id="casaB"></span></span></div>
+      <div class="pc-legend" id="casaLeg"></div>
+    </button>
+
   </div>
 </div>
 
@@ -544,16 +552,6 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
         <tbody id="remPlacar"></tbody></table></div>
     </section>
 
-    <section id="secCasa">
-      <div class="shead"><h2>Aluno da casa lançado como matrícula</h2>
-        <span class="hint" id="casaHint"></span></div>
-      <p class="casa-def">Aluno da casa: ativo em 2026 (teve a rematrícula que o Totvs gerou para 2027) ou com RA de 2026.
-        Entra quem está <b>Matriculado</b> ou <b>Pré-Matriculado</b> numa MATRÍCULA (captação). O Semi-Integral fica de fora.</p>
-      <div class="ctrl" id="casaUni" role="group" aria-label="Unidade"></div>
-      <div class="casa-res" id="casaRes"></div>
-      <div class="card" id="casaLista"></div>
-    </section>
-
     <section id="secRem">
       <div class="shead"><h2>Renovação — anomalias de lançamento</h2>
         <span class="hint" id="remHint"></span></div>
@@ -561,6 +559,20 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
     </section>
   </div>
 
+
+  <!-- ================= ALUNO DA CASA COMO MATRÍCULA ================= -->
+  <div id="pane-casa" role="tabpanel" aria-labelledby="tab-casa" hidden>
+    <section id="secCasa" style="margin-top:0">
+      <div class="shead"><h2>Aluno da casa lançado como matrícula</h2>
+        <span class="hint" id="casaHint"></span></div>
+      <p class="casa-def">Aluno da casa: ativo em 2026 (teve a rematrícula que o Totvs gerou para 2027) ou com RA de 2026.
+        Entra quem está <b>Matriculado</b> ou <b>Pré-Matriculado</b> numa MATRÍCULA (captação). O Semi-Integral fica de fora.
+        Use os botões de unidade acima para ver uma unidade só.</p>
+      <div class="ctrl" id="casaFiltro" role="group" aria-label="Separar os casos"></div>
+      <div class="casa-res" id="casaRes"></div>
+      <div class="card" id="casaLista"></div>
+    </section>
+  </div>
 
   <footer id="rodape"></footer>
 </main>
@@ -900,14 +912,16 @@ function cvTabela(){
 function chipsUnidade(){
   const alvo=document.getElementById('uniCap');
   const rem=aba==='rem' && D.rem;
+  const casa=aba==='casa' && D.casa;
   const conta=c=>{
+    if(casa) return casaIrregulares(D.casa.itens.filter(i=>i.u===c)).length;
     if(!rem) return (cap.placar.find(p=>p.code===c)||{falta:0}).falta;
     return (D.rem.placar.find(p=>p.code===c)||{anomalos:0}).anomalos||0;
   };
   alvo.innerHTML='<button class="tab" type="button" data-u="" aria-pressed="'+(!uni)+'">Rede toda</button>'+
     ORDER.map(c=>{const q=conta(c);
       return '<button class="tab" type="button" data-u="'+c+'" aria-pressed="'+(uni===c)+'" title="'+
-      esc(CODE[c])+(rem?' · alunos com anomalia na renovação':' · pendências na captação')+'">'+
+      esc(CODE[c])+(casa?' · possíveis irregularidades de aluno da casa':rem?' · alunos com anomalia na renovação':' · pendências na captação')+'">'+
       '<span class="sq" style="background:'+(q?'var(--crit)':'var(--ok)')+'"></span>'+
       SIGLA[c]+'<span class="c">'+q+'</span></button>';}).join('');
 }
@@ -1366,7 +1380,7 @@ document.getElementById('erros').addEventListener('click', ev => {
 /* ---------- abas ---------- */
 function trocarAba(a){
   aba = a;
-  for(const k of ['cap','rem']){
+  for(const k of ['cap','rem','casa']){
     const b = document.getElementById('tab-'+k), p = document.getElementById('pane-'+k);
     if(b) b.setAttribute('aria-selected', String(a===k));
     if(p) p.hidden = a!==k;
@@ -1375,7 +1389,7 @@ function trocarAba(a){
   desenhar();
   scrollTo({ top:0, behavior:'smooth' });
 }
-for(const k of ['cap','rem']){
+for(const k of ['cap','rem','casa']){
   const b = document.getElementById('tab-'+k);
   if(b) b.addEventListener('click', () => trocarAba(k));
 }
@@ -1494,36 +1508,49 @@ function renovacao(){
 }
 
 /* ---------- aluno da casa lançado como matrícula ---------- */
-// Um botão por unidade. A pergunta de cada linha: o aluno foi rematriculado de
-// verdade (a MATRÍCULA é só duplicata) ou foi tirado da renovação e lançado
-// como captação?
-let casaU = null;
+// Aba própria. Os botões de unidade são os da barra de cima (contam as
+// possíveis irregularidades quando esta aba está aberta). O filtro separa o que
+// pode ser irregularidade (migrado para captação, RA 2026 a confirmar) do que
+// é só duplicata (rematriculado de fato).
+let casaF = 'irreg';
 const CASA_CLASSE = {
-  rematriculado: { t: 'Rematriculado de fato', p: 'p-ok', d: 'tem a rematrícula efetivada; a MATRÍCULA é duplicata e deve ser cancelada' },
-  migrado:       { t: 'Migrado para captação', p: 'p-crit', d: 'rematrícula apagada, cancelada ou parada; a MATRÍCULA nova carrega o aluno' },
-  ra2026:        { t: 'RA 2026 a confirmar', p: 'p-warn', d: 'RA de 2026 que nunca teve rematrícula; confirmar se estudou em 2026' }
+  migrado:       { t: 'Migrado para captação', p: 'p-crit', cor: 'var(--crit)', d: 'rematrícula apagada, cancelada ou parada; a MATRÍCULA nova carrega o aluno' },
+  ra2026:        { t: 'RA 2026 a confirmar', p: 'p-warn', cor: 'var(--warn)', d: 'RA de 2026 que nunca teve rematrícula; confirmar se estudou em 2026' },
+  rematriculado: { t: 'Rematriculado de fato', p: 'p-ok', cor: 'var(--ok)', d: 'tem a rematrícula efetivada; a MATRÍCULA é duplicata e deve ser cancelada' }
 };
+const CASA_FILTRO = {
+  irreg: { t: 'Possível irregularidade', f: i => i.classe !== 'rematriculado' },
+  rematriculado: { t: 'Rematriculado de fato', f: i => i.classe === 'rematriculado' },
+  todos: { t: 'Todos', f: () => true }
+};
+function casaIrregulares(l){ return l.filter(CASA_FILTRO.irreg.f); }
 function casaSecao(){
-  const sec = document.getElementById('secCasa'); if(!sec) return;
   const C = D.casa;
-  if(!C){ sec.hidden = true; return; }
-  sec.hidden = false;
-  const u = casaU || uni || null;
-  const pu = C.porUni || {};
-  document.getElementById('casaUni').innerHTML =
-    '<button class="tab" type="button" data-cu="" aria-pressed="' + (!u) + '">Rede toda<span class="c">' + C.itens.length + '</span></button>' +
-    ORDER.map(c => { const n = (pu[c] || {}).n || 0;
-      return '<button class="tab" type="button" data-cu="' + c + '" aria-pressed="' + (u === c) + '"' + (n ? '' : ' disabled') +
-        ' title="' + esc(CODE[c]) + ' · ' + n + (n === 1 ? ' aluno' : ' alunos') + '">' +
-        '<span class="sq" style="background:' + (n ? 'var(--crit)' : 'var(--ok)') + '"></span>' +
-        SIGLA[c] + '<span class="c">' + n + '</span></button>'; }).join('');
-  const lista = C.itens.filter(i => !u || i.u === u);
-  const conta = k => lista.filter(i => i.classe === k).length;
+  const tab = document.getElementById('tab-casa'), pane = document.getElementById('pane-casa');
+  if(!C){ if(tab) tab.hidden = true; if(pane) pane.hidden = true; if(aba === 'casa') trocarAba('cap'); return; }
+  tab.hidden = false;
+  const u = uni || null;
+  const daUni = C.itens.filter(i => !u || i.u === u);
+  const irreg = casaIrregulares(daUni);
+  /* cartão do topo */
+  document.getElementById('casaBig').textContent = nf(irreg.length);
+  document.getElementById('casaA').textContent = 'possíveis irregularidades' + (u ? ' · ' + CODE[u] : '');
+  document.getElementById('casaB').textContent = nf(daUni.length - irreg.length) + ' rematriculados de fato';
+  document.getElementById('casaLeg').innerHTML = ['migrado', 'ra2026'].map(k =>
+    '<span><b>' + daUni.filter(i => i.classe === k).length + '</b> ' + CASA_CLASSE[k].t.toLowerCase() + '</span>').join('');
+  if(aba !== 'casa') return;
+  /* filtro */
+  document.getElementById('casaFiltro').innerHTML = Object.keys(CASA_FILTRO).map(k => {
+    const n = daUni.filter(CASA_FILTRO[k].f).length;
+    return '<button class="tab" type="button" data-cf="' + k + '" aria-pressed="' + (casaF === k) + '">' +
+      (k === 'irreg' ? '<span class="sq" style="background:var(--crit)"></span>' : k === 'rematriculado' ? '<span class="sq" style="background:var(--ok)"></span>' : '') +
+      CASA_FILTRO[k].t + '<span class="c">' + n + '</span></button>'; }).join('');
+  const lista = daUni.filter(CASA_FILTRO[casaF].f);
   document.getElementById('casaHint').textContent = (u ? CODE[u] : 'Rede toda') + ' · Totvs de ' +
     (C.geradoEm || '').split('-').reverse().join('/') + ' · ' + nf(C.nAtivos || 0) + ' alunos ativos em 2026 no rol';
-  document.getElementById('casaRes').innerHTML = ['migrado', 'rematriculado', 'ra2026'].map(k =>
-    '<div class="k"><b style="color:' + (k === 'migrado' ? 'var(--crit)' : k === 'rematriculado' ? 'var(--ok)' : 'var(--warn)') + '">' +
-      conta(k) + '</b><span><b style="display:inline;font:inherit;color:var(--ink)">' + CASA_CLASSE[k].t + '</b> · ' +
+  document.getElementById('casaRes').innerHTML = Object.keys(CASA_CLASSE).map(k =>
+    '<div class="k"><b style="color:' + CASA_CLASSE[k].cor + '">' + daUni.filter(i => i.classe === k).length +
+      '</b><span><b style="display:inline;font:inherit;color:var(--ink)">' + CASA_CLASSE[k].t + '</b> · ' +
       CASA_CLASSE[k].d + '</span></div>').join('');
   const dt = s => s ? s.split('-').reverse().join('/') : '';
   document.getElementById('casaLista').innerHTML = lista.length ?
@@ -1542,14 +1569,12 @@ function casaSecao(){
           (i.mkt ? '<span class="lanc">Marketplace: <b>' + esc(i.mkt) + '</b></span>' : '') +
           (i.bolsas && i.bolsas.length ? '<span class="lanc">' + esc(i.bolsas.join(' · ')) + '</span>' : '') + '</td></tr>'; }).join('') +
     '</tbody></table></div>'
-    : '<div class="vazio">Nenhum aluno da casa lançado como matrícula' + (u ? ' em ' + esc(CODE[u]) : '') + '.</div>';
+    : '<div class="vazio">Nenhum caso' + (casaF === 'todos' ? '' : ' de ' + CASA_FILTRO[casaF].t.toLowerCase()) +
+      (u ? ' em ' + esc(CODE[u]) : ' na rede') + '.</div>';
 }
-document.getElementById('casaUni').addEventListener('click', e => {
-  const b = e.target.closest('[data-cu]'); if(!b || b.disabled) return;
-  const c = b.dataset.cu || null;
-  casaU = (casaU === c || !c) ? null : c;
-  if(!c && uni){ uni = null; desenhar(); return; }
-  casaSecao();
+document.getElementById('casaFiltro').addEventListener('click', e => {
+  const b = e.target.closest('[data-cf]'); if(!b) return;
+  casaF = b.dataset.cf; casaSecao();
 });
 
 const remAberto = {};

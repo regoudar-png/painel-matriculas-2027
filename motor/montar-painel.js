@@ -336,7 +336,8 @@ if (typeof require !== 'undefined' && require.main === module) {
     const rol = fs.existsSync(pRol) ? JSON.parse(fs.readFileSync(pRol, 'utf8')) : null;
     const rc = casaIrregular(_ler(pTotvs), pFin ? _ler(pFin) : null, pMkt ? _ler(pMkt) : null, rol, null);
     saida.casa = rc.casa;
-    fs.writeFileSync(pRol, JSON.stringify(Object.assign({}, rol || {}, rc.rol)));
+    const { ras, ...resto } = rol || {};   // o formato antigo guardava RA
+    fs.writeFileSync(pRol, JSON.stringify(Object.assign(resto, rc.rol)));
     console.log('casa como matrícula:', rc.casa ? rc.casa.itens.length : 0, 'alunos');
   }
 
