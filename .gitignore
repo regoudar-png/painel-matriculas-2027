@@ -18,3 +18,14 @@ painel/motor-web.js
 *.tmp
 .DS_Store
 Thumbs.db
+
+# Registro da exportação agendada do Totvs
+logs/
+
+# Pastas de trabalho: exports, listas das unidades, planilhas geradas e documentos.
+# Tudo com dado de aluno; nada disso vai para o GitHub.
+relatorios/
+listas/
+planilhas/
+documentos/
+arquivo/

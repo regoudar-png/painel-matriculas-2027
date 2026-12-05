@@ -22,9 +22,9 @@ const path = require('path');
 const { lerPlanilha } = require('./ler-xlsx.js');
 const { pasta, colName } = require('./escrever-xlsx.js');
 
-const B = 'C:/Users/ti/Desktop/Matrículas 2027/';
+const { RELATORIOS: B, LISTAS, PLANILHAS } = require('./pastas.js');
 const P_FICHA = process.env.FICHA || (B + '14 de setembro/Ficha financeira detalhada.XLSX');
-const SAIDA = process.argv[2] || B;
+const SAIDA = process.argv[2] || PLANILHAS;
 
 const CODE = {
   BG:'Bangu', CG:'Campo Grande', CX:'Duque de Caxias', MD:'Madureira', NI:'Nova Iguaçu',

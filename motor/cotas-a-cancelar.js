@@ -20,9 +20,9 @@ const path = require('path');
 const { lerPlanilha } = require('./ler-xlsx.js');
 const { pasta, colName } = require('./escrever-xlsx.js');
 
-const B = 'C:/Users/ti/Desktop/Matrículas 2027/';
+const { RELATORIOS: B, LISTAS, PLANILHAS } = require('./pastas.js');
 const P_FICHA = B + '09 de setembro/Ficha financeira.XLSX';
-const SAIDA = process.argv[2] || B;
+const SAIDA = process.argv[2] || PLANILHAS;
 
 /* ---------------- unidades ---------------- */
 const CODE = {

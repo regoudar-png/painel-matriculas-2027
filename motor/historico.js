@@ -19,7 +19,7 @@ const path = require('path');
 const C = require('./cruzar.js');
 const M = require('./montar-painel.js');
 
-const B = process.env.BASE || 'C:/Users/ti/Desktop/Matrículas 2027';
+const B = process.env.BASE || require('./pastas.js').RELATORIOS;
 const SAIDA = path.join(__dirname, '..', 'dados', 'historico.json');
 const CODE = C.CODE, ORDER = C.ORDER;
 

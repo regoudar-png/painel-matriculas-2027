@@ -23,7 +23,7 @@ const { lerPlanilha } = require('./ler-xlsx.js');
 const { pasta, colName } = require('./escrever-xlsx.js');
 const { parecenca } = require('./cruzar.js');
 
-const B = 'C:/Users/ti/Desktop/Matrículas 2027/';
+const { RELATORIOS: B, LISTAS, PLANILHAS } = require('./pastas.js');
 const PASTA = process.env.PASTA || null;
 // Sem PASTA nem DIA, vale a pasta mais recente que tenha Ficha cadastral — a
 // mesma que o atualizar.cmd escolhe. Antes havia uma data fixa aqui, e o
@@ -43,9 +43,9 @@ const DIA = process.env.DIA ||
   (PASTA ? require('path').basename(PASTA) : diaMaisRecente());
 const P_CAD = process.env.CADASTRO || ((PASTA || (B + DIA)) + '/Ficha cadastral.XLSX');
 const P_FIN = process.env.FICHA || ((PASTA || (B + DIA)) + '/Ficha financeira.XLSX');
-const P_INTEL = process.env.INTELLECTUS || (B + 'Base de alunos_Intellectus_2027.xlsx');
-const P_BOLSA = process.env.BOLSISTAS || (B + 'BOLSISTAS SOCIAIS unidade Madureira 2027.xlsx');
-const SAIDA = process.argv[2] || B;
+const P_INTEL = process.env.INTELLECTUS || (LISTAS + 'Base de alunos_Intellectus_2027.xlsx');
+const P_BOLSA = process.env.BOLSISTAS || (LISTAS + 'BOLSISTAS SOCIAIS unidade Madureira 2027.xlsx');
+const SAIDA = process.argv[2] || PLANILHAS;
 
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();

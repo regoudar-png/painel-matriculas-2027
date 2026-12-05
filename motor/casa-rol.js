@@ -1,6 +1,6 @@
 /* Rol dos alunos ativos em 2026, reconstruído de todos os exports do Totvs.
  *
- *   node motor/casa-rol.js ["C:/Users/ti/Desktop/Matrículas 2027"]
+ *   node motor/casa-rol.js [pasta dos relatórios diários]
  *
  * Ativo em 2026 = teve a linha de REMATRÍCULA 2027 que o Totvs gerou para todo
  * aluno de 2026. A unidade apaga essa linha quando abre uma MATRÍCULA nova, por
@@ -16,7 +16,7 @@ const path = require('path');
 const { lerPlanilha } = require('./ler-xlsx.js');
 const { casaEmpacotar, casaHash } = require('./casa-irregular.js');
 
-const BASE = process.argv[2] || 'C:/Users/ti/Desktop/Matrículas 2027';
+const BASE = process.argv[2] || require('./pastas.js').RELATORIOS;
 const MES = { janeiro: 1, fevereiro: 2, 'março': 3, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7,
   agosto: 8, setembro: 9, outubro: 10, novembro: 11, nobembro: 11, dezembro: 12 };
 const dataDaPasta = d => { const m = d.match(/^(\d{1,2})\s+\S+\s+(\S+)/);

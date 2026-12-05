@@ -5,17 +5,18 @@ rem  Atualiza o painel do dia e guarda o codigo no GitHub.
 rem
 rem    atualizar.cmd "22 de setembro"
 rem
-rem  Sem argumento, usa a pasta mais recente de "Matriculas 2027".
+rem  Sem argumento, usa a pasta mais recente de "relatorios".
 rem  Os tres relatorios sao reconhecidos pelo conteudo, nao pelo nome:
 rem  cadastro (99 colunas), ficha financeira (49 colunas, CODCOLIGADA em A1)
 rem  e o itens_da_venda da Layers. O relatorio de bolsas, se estiver na pasta,
 rem  e reconhecido e ignorado.
 
 cd /d "%~dp0"
-set "BASE=%USERPROFILE%\Desktop\Matrículas 2027"
+set "BASE=%~dp0relatorios"
 
 if "%~1"=="" (
-  for /f "delims=" %%d in ('dir /b /ad /o-d "%BASE%" 2^>nul') do (
+  rem  A mais recente e a que tem a Ficha cadastral mais nova (nao a data da pasta).
+  for /f "delims=" %%d in ('node motor\pasta-do-dia.js') do (
     set "PASTA=%BASE%\%%d"
     goto :achou
   )
@@ -50,7 +51,7 @@ echo === Conferindo as listas das unidades no Totvs
 rem  A base inteira do Intellectus e os bolsistas sociais sao procurados no
 rem  Totvs todo dia. O que a unidade marcou na planilha nao decide nada aqui:
 rem  so o Totvs diz quem esta matriculado. Lista que nao veio mantem a ultima.
-node motor\efetivadas.js "%BASE%"
+node motor\efetivadas.js
 if errorlevel 1 echo    nao consegui refazer as listas; o painel segue com a ultima
 
 echo === Curva do dia a dia

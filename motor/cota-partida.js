@@ -16,10 +16,10 @@ const path = require('path');
 const { lerPlanilha } = require('./ler-xlsx.js');
 const { pasta, colName } = require('./escrever-xlsx.js');
 
-const B = 'C:/Users/ti/Desktop/Matrículas 2027/';
+const { RELATORIOS: B, LISTAS, PLANILHAS } = require('./pastas.js');
 const P_BASE = B + '03 de setembro/Totovs_Base financeira.XLSX';
 const P_FICHA = B + '02 de setembro/Ficha Financeira.XLSX';
-const SAIDA = process.argv[2] || B;
+const SAIDA = process.argv[2] || PLANILHAS;
 
 const CODE = {
   BG:'Bangu', CG:'Campo Grande', CX:'Duque de Caxias', MD:'Madureira', NI:'Nova Iguaçu',

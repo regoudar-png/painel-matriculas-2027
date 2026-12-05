@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { lerPlanilha } = require('./ler-xlsx.js');
 
-const B = 'C:/Users/ti/Desktop/Matrículas 2027/';
+const { RELATORIOS: B, LISTAS, PLANILHAS } = require('./pastas.js');
 const P_NOVA = B + '03 de setembro/Totovs_Base financeira.XLSX';
 const P_BAIXA = B + '02 de setembro/Ficha Financeira.XLSX';
 

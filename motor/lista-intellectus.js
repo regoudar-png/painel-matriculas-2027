@@ -25,7 +25,7 @@ const { pasta, colName } = require('./escrever-xlsx.js');
 const { parecenca } = require('./cruzar.js');
 const BX = require('./bases-externas.js');
 
-const B = 'C:/Users/ti/Desktop/Matrículas 2027/';
+const { RELATORIOS: B, LISTAS, PLANILHAS } = require('./pastas.js');
 const pastaMaisRecente = () => {
   let melhor = null, quando = 0;
   for (const d of fs.readdirSync(B, { withFileTypes: true })) {
@@ -39,9 +39,9 @@ const pastaMaisRecente = () => {
 const DIA = process.argv[2] || pastaMaisRecente();
 const P_CAD = B + DIA + '/Ficha cadastral.XLSX';
 const P_FIN = B + DIA + '/Ficha financeira.XLSX';
-const P_INTEL = B + 'Base de alunos_Intellectus_2027.xlsx';
+const P_INTEL = LISTAS + 'Base de alunos_Intellectus_2027.xlsx';
 const P_PAINEL = path.join(__dirname, '..', 'dados', 'painel.json');
-const SAIDA = B;
+const SAIDA = PLANILHAS;
 
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();

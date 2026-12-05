@@ -13,7 +13,7 @@ const { pasta, colName } = require('./escrever-xlsx.js');
 
 const RAIZ = path.join(__dirname, '..');
 const P_DADOS = path.join(RAIZ, 'dados', 'painel.json');
-const SAIDA = process.argv[2] || 'C:/Users/ti/Desktop/Matrículas 2027';
+const SAIDA = process.argv[2] || require('./pastas.js').PLANILHAS;
 
 const D = JSON.parse(fs.readFileSync(P_DADOS, 'utf8'));
 const CODE = D.CODE, ORDER = D.ORDER;

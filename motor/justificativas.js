@@ -21,10 +21,10 @@ const path = require('path');
 const { pasta, colName } = require('./escrever-xlsx.js');
 const { lerJustificativas, ERROS, CODE, ORDER } = require('./cruzar.js');
 
-const B = 'C:/Users/ti/Desktop/Matrículas 2027/';
+const { RELATORIOS: B, LISTAS, PLANILHAS } = require('./pastas.js');
 const P_PAINEL = process.env.PAINEL || path.join(__dirname, '..', 'dados', 'painel.json');
 const P_ANTIGA = process.env.JUSTIFICATIVAS || null;
-const SAIDA = process.argv[2] || B;
+const SAIDA = process.argv[2] || PLANILHAS;
 
 const D = JSON.parse(fs.readFileSync(P_PAINEL, 'utf8'));
 const antigas = P_ANTIGA && fs.existsSync(P_ANTIGA)

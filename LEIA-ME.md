@@ -3,9 +3,33 @@
 Código que faz a conferência das matrículas (captação + renovação) cruzando três bases.
 Salvo aqui em 26/08/2026, tirado da pasta temporária da sessão onde foi escrito.
 
+## Rotina diária
+
+1. Às 10h o Agendador de Tarefas roda `exportar-totvs.cmd` ("Painel Matriculas - Exportar Totvs"):
+   a Ficha cadastral (consulta 2.00.12.2) e a Ficha financeira (2.00.16, coligada 8) saem do
+   WebService do Totvs para `relatorios\<DD de mês>`. Registro em `logs\exportacao.log`.
+2. Exportar o `itens_da_venda` da Layers (Dashboard de Pagamentos > Vendas > Itens > "..." >
+   Fazer download de resultados) para a mesma pasta do dia.
+3. Rodar `atualizar.cmd` e publicar o painel no claude.ai.
+
 ## Pastas
 
+Desde 05/12/2026 tudo do painel fica nesta pasta (antes os relatórios ficavam em
+`Desktop\Matrículas 2027`). Os caminhos estão num só lugar: `motor/pastas.js`.
+
+- `relatorios/` — uma pasta por dia ("05 de dezembro") com os exports do Totvs e da Layers
+- `listas/` — listas que as unidades mandam (base do Intellectus, bolsistas sociais de Madureira)
+- `planilhas/` — planilhas geradas pelo motor (efetivadas, justificativas, planos de ação...)
+- `documentos/` — passo a passo do processo e versões antigas do painel em HTML
+- `arquivo/` — bases avulsas antigas (agosto/setembro), guardadas só para consulta
+- `logs/` — registro da exportação agendada
+
+Nenhuma dessas pastas vai para o GitHub (`.gitignore`): todas têm dado de aluno.
+
 - `motor/` — o código que faz o trabalho
+  - `exportar-totvs.js` — exporta as duas bases do Totvs pelo WebService, no formato do RM
+  - `pastas.js` — onde ficam relatórios, listas e planilhas
+  - `pasta-do-dia.js` — acha a pasta de relatórios mais recente (a da Ficha cadastral mais nova)
   - `ler-xlsx.js` — leitor de .xlsx sem dependências (descompacta e lê o XML)
   - `escrever-xlsx.js` — escritor de .xlsx sem dependências (gera as planilhas de plano de ação)
   - `cruzar.js` — cruzamento das três bases, pareamento por nome e categorização
