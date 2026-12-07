@@ -118,8 +118,9 @@ async function consultar(codSentenca, parametros, contexto = 'CODCOLIGADA=8;CODS
 const RE_DATA = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?/;
 function celula(v) {
   if (v == null || v === '') return { v: null };
-  const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
-  if (br) return { v: (Date.UTC(+br[3], +br[2] - 1, +br[1]) - Date.UTC(1899, 11, 30)) / 86400000, t: 'n', s: 3 };
+  // Data que a consulta já devolve como texto "dd/mm/aaaa" (vencimento, baixa da ficha
+  // financeira) fica texto, como no RM: o motor reconhece a baixa por esse formato.
+  // Convertê-la em data do Excel (07/12/2026) fez toda 1ª cota parecer não paga.
   const d = RE_DATA.exec(v);
   if (d) {
     const ms = Date.UTC(+d[1], +d[2] - 1, +d[3], +d[4], +d[5], +d[6], d[7] ? +(d[7] + '00').slice(0, 3) : 0);
