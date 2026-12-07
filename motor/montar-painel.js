@@ -6,7 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { cruzar, CATEGORIAS, ERROS, CODE, ORDER, MATRICULADO, PRE, parecenca, SUGERE } = require('./cruzar.js');
+const { cruzar, CATEGORIAS, ERROS, CODE, ORDER, MATRICULADO, PRE, ENCERRADO, parecenca, SUGERE, FORA_DO_PAINEL } = require('./cruzar.js');
 
 const PREVISTO = 3100;   // meta de captação do ciclo 2027
 
@@ -40,6 +40,32 @@ function montar(r, mktAte, fontes){
     if(i.posMkt) defasados++;
   });
 
+  /* ---- bolsista: não paga a 1ª cota ---- */
+  // Cota zerada no Totvs (bolsa de 100% na entrada) ou bolsa social da lista da
+  // Regra da coordenação (05/12/2026), pela ficha financeira:
+  //   bolsista       = mensalidades 100%. Pode não ter 1ª cota lançada; o que
+  //                    não pode é ter 1ª cota sem bolsa em aberto (inadimplência).
+  //   1ª cota isenta = cota 100% (ou baixada por R$ 0,00) e mensalidade paga.
+  itens.forEach(i => {
+    const b = i.bolsaFin;
+    const cotaZero = !!(b && b.cota100) || !!i.baixaZero;
+    i.bolsista = !!(b && b.mens100);
+    i.cotaCobrada = i.bolsista && (i.entradas || []).some(x => x.valor > 0.005 && !x.baixado && !x.zerada);
+    i.cotaIsenta = !i.bolsista && cotaZero;
+    // Nenhuma 1ª cota viva lançada: não há cobrança, logo não há risco de
+    // inadimplência da cota. Fica fora de "1ª cota em aberto".
+    i.semCobrancaCota = !i.bolsista && !i.cotaIsenta && !(i.nEntradas > 0);
+    // Parcela da cota vencida e em aberto = inadimplência. Só a vencer = parcelamento em dia.
+    const aberta = x => x.valor > 0.005 && !x.baixado && !x.zerada;
+    const iso = v => { const m = String(v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : null; };
+    const hoje = new Date().toISOString().slice(0, 10);
+    i.cotaVencida = (i.entradas || []).some(x => aberta(x) && iso(x.venc) && iso(x.venc) < hoje);
+    // Cota parcelada só se faz pelo portal, e lá a baixa é automática: parcela
+    // vencida é inadimplência confirmada. Cota única pode ter vindo da Layers,
+    // onde a baixa é manual: pode estar paga e não baixada (05/12/2026).
+    i.cotaParcelada = new Set((i.entradas || []).filter(x => x.tipo === 'cota').map(x => x.venc)).size > 1;
+  });
+
   /* ---- listas por categoria ---- */
   const listas = CATEGORIAS.map(c => {
     const linhas = itens.filter(i => i.cat === c.id);
@@ -50,7 +76,7 @@ function montar(r, mktAte, fontes){
         u:i.code, nome:i.nome, serie:i.serie, data:i.data, dias:i.dias, dISO:i.dISO,
         bolsao:i.bolsao, pg:i.pg, pagoM:i.pagoM, pagoP:i.pagoP, parcial:i.parcial, falta:i.falta,
         cotaEsperada:i.cotaEsperada,
-        finDt:i.finDt, finVenc:i.finVenc, baixaZero:!!i.baixaZero, credito:i.credito||null,
+        finDt:i.finDt, finVenc:i.finVenc, baixaZero:!!i.baixaZero, credito:i.credito||null, bolsista:!!i.bolsista, cotaIsenta:!!i.cotaIsenta, semCobrancaCota:!!i.semCobrancaCota, cotaVencida:!!i.cotaVencida,
         trilha:i.trilha, plan:i.plan, ra:i.ra||null, sit:i.sit,
         matriculado:i.matriculado, pre:i.pre, ticket:i.ticket, posMkt:i.posMkt, sug:i.sug||null,
         semFluxo: i.fluxo === '(em branco)'
@@ -84,19 +110,32 @@ function montar(r, mktAte, fontes){
   // vão dela saem da faixa, em vez de aparecerem zerados — zero ali leria como
   // "ninguém registrado", que é falso.
   const temPlanilha = r.unidades.length > 0;
+  const encerrado = i => ENCERRADO.has(i.sit) || i.sit === 'Transferido';
+  // 1ª cota paga líquida: quem pagou e está cancelado, desistente ou
+  // transferido no Totvs sai da conta (05/12/2026). O estorno da Layers já não
+  // conta como pago. Sem isso a caixa fica sempre acima das matrículas.
+  const pago = i => i.pagoM || i.pagoP;
+  const pagoVivo = i => pago(i) && !(i.ra && encerrado(i));
+  const pagoCancel = itens.filter(i => pago(i) && i.ra && encerrado(i)).length;
+  const pagoMv = itens.filter(i => pagoVivo(i) && i.pagoM).length;
+  const pagoPv = itens.filter(i => pagoVivo(i) && i.pagoP && !i.pagoM).length;
+  // Lançados no Totvs, depurado: matrícula viva (Matriculado ou Pré) ou
+  // lançamento pendente de quem já pagou. Pendente sem pagamento não é
+  // matrícula: fica na lista dele e fora desta caixa.
+  const lancado = i => i.ra && !encerrado(i) && (i.matriculado || i.pre || pago(i));
   const kpi = [
     temPlanilha ? {k:'info', sel:{tipo:'plan'}, lb:'Na planilha da unidade', v: naPlanilha,
      sb:'registrados pelas secretarias'} : null,
-    {k:'ok', sel:{tipo:'pago'}, lb:'1ª cota paga', v: pagoM + pagoP,
-     sb: pagoM+' Marketplace · '+pagoP+' Portal',
-     partes:[{cor:'var(--ok)', v:pagoM, rot:'Marketplace'},
-             {cor:'var(--info)', v:pagoP, rot:'Portal do aluno'}]},
-    {k:'info', sel:{tipo:'totvs'}, lb:'Lançados no Totvs', v: itens.filter(i=>i.ra).length,
-     sb:'já têm RA para 2027'},
+    {k:'ok', sel:{tipo:'pago'}, lb:'1ª cota paga', v: pagoMv + pagoPv,
+     sb: pagoMv+' Marketplace · '+pagoPv+' Portal · '+pagoCancel+' cancelados no Totvs fora da conta',
+     partes:[{cor:'var(--ok)', v:pagoMv, rot:'Marketplace'},
+             {cor:'var(--info)', v:pagoPv, rot:'Portal do aluno'}]},
+    {k:'info', sel:{tipo:'totvs'}, lb:'Lançados no Totvs', v: itens.filter(lancado).length,
+     sb:'matrícula viva ou pendente de quem já pagou'},
     {k:'ok', sel:{tipo:'cat', ids:['matriculado']}, lb:'Matriculados', v: itens.filter(i=>i.cat==='matriculado').length,
      sb:'situação Matriculado no Totvs'},
     {k:'warn', sel:{tipo:'cat', ids:['pre_matriculado']}, lb:'Pré-matriculados', v: itens.filter(i=>i.cat==='pre_matriculado').length,
-     sb:'contrato assinado, falta fechar'}
+     sb:'situação Pré-Matriculado, falta fechar'}
   ].filter(Boolean);
 
   // Cada vão fica entre a caixa de índice `apos` e a seguinte.
@@ -108,7 +147,8 @@ function montar(r, mktAte, fontes){
     // Cancelado e desistente fica fora: não é pendência, não há o que concluir.
   // Ele continua inteiro na lista CANCELADO, que é onde se decide estorno ou
   // retomada.
-  totvs_sem_fechar: i => i.ra && !i.matriculado && !i.pre && i.cat !== 'totvs_cancel'
+  // Só quem já pagou: pendente sem pagamento não é matrícula (05/12/2026).
+  totvs_sem_fechar: i => i.ra && !i.matriculado && !i.pre && !encerrado(i) && (i.pagoM || i.pagoP)
   };
   // O índice de cada vão acompanha a caixa anterior, que anda uma casa para
   // trás quando a caixa da planilha sai de cena.
@@ -119,7 +159,7 @@ function montar(r, mktAte, fontes){
     { apos:1-d, f:'pago_sem_totvs',   curto:'falta lançar',
       lb:'pagaram a 1ª cota e a unidade ainda não lançou a matrícula no Totvs' },
     { apos:2-d, f:'totvs_sem_fechar', curto:'falta concluir',
-      lb:'já têm RA e a matrícula ainda não foi concluída; cancelados e desistentes ficam fora' }
+      lb:'pagaram, têm RA e a matrícula ainda não foi concluída; cancelados e desistentes ficam fora' }
   ].filter(Boolean).map(v => ({ ...v, v: itens.filter(VAO[v.f]).length }));
 
   /* ---- placar por unidade, ordenado por matriculados ---- */
@@ -133,7 +173,7 @@ function montar(r, mktAte, fontes){
       mat:g('matriculado'), pre:g('pre_matriculado'),
       falta:g('falta_totvs'),
       pend:g('totvs_pendente'), cancel:g('totvs_cancel'),
-      semPg:g('falta_pagamento')+g('pgto_pendente')+g('estorno'),
+      semPg:g('estorno'),
       fora:g('so_totvs'),
       ticket: mediana(tickets), nTicket: tickets.length,
       ticketMat: mediana(ticketsMat), nTicketMat: ticketsMat.length,
@@ -186,6 +226,8 @@ function montar(r, mktAte, fontes){
     if(!i.matriculado && !i.pre) return;
     const v = ticketDe(i);
     if(i.semBolsaFin && ticketOk(v)) i.erros = (i.erros || []).concat('sem_bolsa');
+    if(!i.pagoM && !i.pagoP && !i.bolsista && !i.cotaIsenta && !i.semCobrancaCota && !i.credito && i.cotaVencida) i.erros = (i.erros || []).concat('sem_cota_paga');
+    if(i.cotaCobrada) i.erros = (i.erros || []).concat('bolsista_cota_cobrada');
     if(v != null && !ticketOk(v)) i.erros = (i.erros || []).concat('ticket_fora');
   });
 
@@ -196,7 +238,7 @@ function montar(r, mktAte, fontes){
   // linha vale para qualquer inconsistência daquele aluno.
   const mapaJust = (r.just && r.just.mapa) || new Map();
   const chaveNome = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/s+/g, ' ').trim();
+    .toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
   const justDe = (ra, nome, id) => {
     if(!mapaJust.size) return null;
     const ks = [];
@@ -217,7 +259,7 @@ function montar(r, mktAte, fontes){
         u: i.code, nome: i.nome, serie: i.serie, ra: i.ra || null, sit: i.sit,
         just: justDe(i.ra, i.nome, e.id),
         nEntradas: i.nEntradas || 0, duplicado: i.duplicado || 0,
-        temMensalidade: !!i.temMensalidade, anual: ticketDe(i),
+        temMensalidade: !!i.temMensalidade, anual: ticketDe(i), parcelada: !!i.cotaParcelada, pg: i.pg || null,
         entradas: (i.entradas || []).map(x => ({ servico: x.servico, venc: x.venc,
           valor: x.valor, baixado: x.baixado, zerada: !!x.zerada }))
       })).sort((a, b) => ORDER.indexOf(a.u) - ORDER.indexOf(b.u) ||
@@ -234,6 +276,8 @@ function montar(r, mktAte, fontes){
       marketplace: fontes.marketplace || null,
       financeiro: fontes.financeiro || null,
       justificativas: fontes.justificativas || null,
+      alunos2026: fontes.alunos2026 || null,
+      assinatura: fontes.assinatura || null,
       mktAte, defasados
     },
     erros,
@@ -246,11 +290,25 @@ function montar(r, mktAte, fontes){
     },
     cap: { kpi, vaos, listas, placar, bolsoes,
       exigencia: { total: emExigencia.length, motivos, ids: Object.keys(motivos) },
+      // A conta que fecha: pagos − cancelados − falta lançar − falta concluir
+      // + bolsistas + 1ª cota isenta + sem 1ª cota = matriculados + pré. A página refaz por unidade.
+      conta: (() => { const vivo = i => i.matriculado || i.pre;
+        const c = { pagos: itens.filter(pago).length, cancelados: pagoCancel,
+          faltaLancar: itens.filter(i => pago(i) && !i.ra).length,
+          faltaConcluir: itens.filter(i => pago(i) && i.ra && !encerrado(i) && !vivo(i)).length,
+          bolsistas: itens.filter(i => vivo(i) && !pago(i) && i.bolsista).length,
+          isentas: itens.filter(i => vivo(i) && !pago(i) && i.cotaIsenta).length,
+          semCobranca: itens.filter(i => vivo(i) && !pago(i) && i.semCobrancaCota).length,
+          aVencer: itens.filter(i => vivo(i) && !pago(i) && !i.bolsista && !i.cotaIsenta && !i.semCobrancaCota && !i.cotaVencida).length,
+          semCota: itens.filter(i => vivo(i) && !pago(i) && !i.bolsista && !i.cotaIsenta && !i.semCobrancaCota && i.cotaVencida).length,
+          matPre: itens.filter(vivo).length };
+        c.fecha = c.pagos - c.cancelados - c.faltaLancar - c.faltaConcluir + c.bolsistas + c.isentas + c.semCobranca + c.aVencer + c.semCota === c.matPre;
+        return c; })(),
       previsto: PREVISTO,
       total: itens.length,
       matriculados: cnt('matriculado'),
       pre: cnt('pre_matriculado'),
-      pagos: itens.filter(i=>i.pagoM||i.pagoP).length,
+      pagos: itens.filter(pagoVivo).length,
       pagosM: itens.filter(i=>i.pagoM).length,
       pagosP: itens.filter(i=>i.pagoP && !i.pagoM).length,
       ticket: mediana(itens.map(ticketDe).filter(ticketOk)),
@@ -296,6 +354,8 @@ if (typeof require !== 'undefined' && require.main === module) {
     const cab = (maior.linhas[0]||[]).map(v => String(v==null?'':v).trim().toUpperCase());
     const tem = (...ks) => ks.every(k => cab.indexOf(k) >= 0);
     if(tem('VALOR_BAIXADO','SERVICO','RA')) return 'fin';
+    if(tem('RA','SITUACAO 2026')) return 'a2026';            // aluno da casa = matriculado em 2026
+    if(tem('RA','NUMCONTRATO')) return 'assin';              // contratos sem assinatura (2.00.81)
     if(tem('SITUACAO MATRICULA','TIPO MATRICULA','NOME ALUNO')) return 'totvs';
     if(tem('CÓDIGO DA VENDA','STATUS DA VENDA')) return 'mkt';
     if(tem('STATUS','ID DA TRANSAÇÃO') || tem('STATUS','CÓDIGO DO PEDIDO')) return 'mkt';
@@ -322,9 +382,12 @@ if (typeof require !== 'undefined' && require.main === module) {
   const ate = flags['mkt-ate'] || ((pMkt||'').match(/(\d{4}-\d{2}-\d{2})/)||[])[1] || null;
 
   const nome = p => p ? path.basename(p) : null;
-  const saida = montar(cruzar(pTotvs, pUnidades, pMkt, pFin, pJust), ate,
+  const extras = { alunos2026: achado.a2026 || null, semAssinatura: achado.assin || null };
+  if(!extras.alunos2026) console.error('aviso: sem "Alunos 2026.XLSX" — o aluno da casa sai só pela linha de rematrícula');
+  if(!extras.semAssinatura) console.error('aviso: sem "Contratos sem assinatura.XLSX" — a assinatura não é conferida');
+  const saida = montar(cruzar(pTotvs, pUnidades, pMkt, pFin, pJust, extras), ate,
     { totvs:nome(pTotvs), unidades:nome(pUnidades), marketplace:nome(pMkt), financeiro:nome(pFin),
-      justificativas:nome(pJust) });
+      justificativas:nome(pJust), alunos2026:nome(extras.alunos2026), assinatura:nome(extras.semAssinatura) });
   const d = saida.diag;
   const f2 = v => v == null ? '—' : v.toFixed(2);
 
@@ -334,11 +397,31 @@ if (typeof require !== 'undefined' && require.main === module) {
     const { casaIrregular } = require('./casa-irregular.js');
     const pRol = path.join(__dirname, '..', 'dados', 'casa-ativos.json');
     const rol = fs.existsSync(pRol) ? JSON.parse(fs.readFileSync(pRol, 'utf8')) : null;
-    const rc = casaIrregular(_ler(pTotvs), pFin ? _ler(pFin) : null, pMkt ? _ler(pMkt) : null, rol, null);
+    const rc = casaIrregular(_ler(pTotvs), pFin ? _ler(pFin) : null, pMkt ? _ler(pMkt) : null, rol, null,
+      extras.alunos2026 ? _ler(extras.alunos2026) : null);
     saida.casa = rc.casa;
     const { ras, ...resto } = rol || {};   // o formato antigo guardava RA
     fs.writeFileSync(pRol, JSON.stringify(Object.assign(resto, rc.rol)));
     console.log('casa como matrícula:', rc.casa ? rc.casa.itens.length : 0, 'alunos');
+  }
+
+  // Grupos à parte: o Intellectus segue da lista da unidade (motor/efetivadas.js);
+  // o Bolsista Social de Madureira deu lugar ao grupo Bolsistas, de todas as
+  // unidades, tirado da ficha financeira (05/12/2026).
+  {
+    let ba = null;
+    try { ba = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'dados', 'bases-a-parte.json'), 'utf8')); } catch (e) {}
+    const outros = ((ba && ba.grupos) || []).filter(g => g.id !== 'bolsa_social' && g.id !== 'bolsistas');
+    const alunos = [];
+    saida.cap.listas.forEach(l => l.itens.forEach(i => {
+      if (i.bolsista && (i.matriculado || i.pre) && i.ra) alunos.push({ ra: i.ra, nome: i.nome, serie: i.serie, sit: i.sit, u: i.u }); }));
+    outros.push({ id: 'bolsistas', chip: 'BOLSISTA', u: null, nome: 'Bolsistas',
+      rot: 'Bolsistas (100% nas mensalidades)', t: 'Bolsistas integrais da captação',
+      d: 'Matriculados ou pré-matriculados com 100% de bolsa nas mensalidades, pela ficha financeira, em todas as unidades. ' +
+        'Contam nas matrículas e não trazem receita. Podem não ter 1ª cota lançada; quem tem cota sem bolsa em aberto aparece em "Bolsista com 1ª cota cobrada".',
+      naLista: alunos.length, alunos });
+    saida.bases = { geradoEm: saida.geradoEm, fonte: (ba && ba.fonte) || null, grupos: outros };
+    console.log('bolsistas (ficha financeira):', alunos.length, 'na captação ·', (saida.rem && saida.rem.bolsistas) || 0, 'na renovação');
   }
 
   const destino = path.join(__dirname, '..', 'dados', 'painel.json');

@@ -20,13 +20,20 @@ const CODE = {
   RM:'Rocha Miranda', RT:'Retiro dos Artistas', SJ:'São João de Meriti', TQ:'Taquara',
   TJ:'Tijuca', AM:'Américas'
 };
-const ORDER = ['BG','CG','AM','CX','RM','TQ','TJ','NI','MD','RT','SJ'];
+// Unidades fora do painel. A Tijuca saiu em 05/12/2026, a pedido da usuária:
+// não tem captação nem renovação para 2027. Os alunos dela são descartados na
+// leitura de cada base (Totvs, financeiro, Layers e planilha), então nenhum
+// total, lista ou curva os enxerga.
+const FORA_DO_PAINEL = ['TJ'];
+const ORDER = ['BG','CG','AM','CX','RM','TQ','TJ','NI','MD','RT','SJ'].filter(c => !FORA_DO_PAINEL.includes(c));
 // Américas aparece no Totvs como "Recreio".
 const TOTVS_PARA_CODIGO = {
   'TAQUARA':'TQ','DUQUE DE CAXIAS':'CX','BANGU':'BG','ROCHA MIRANDA':'RM','NOVA IGUACU':'NI',
   'SÃO JOÃO DE MERITI':'SJ','CAMPO GRANDE':'CG','RETIRO DOS ARTISTAS':'RT','TIJUCA':'TJ',
   'MADUREIRA':'MD','RECREIO':'AM'
 };
+const codigoTotvs = v => TOTVS_PARA_CODIGO[
+  String(v || '').replace(/COL[ÉE]GIO E CURSO MATRIZ EDUCA[ÇC][ÃA]O( -)? /,'').trim()] || '??';
 const MERCADO_PARA_CODIGO = {};
 for (const k in CODE) MERCADO_PARA_CODIGO[CODE[k]] = k;
 // A Layers escreve a unidade de dois jeitos: "Campo Grande" no export antigo e
@@ -143,10 +150,10 @@ const num = v => {
   return isNaN(n) ? null : n;
 };
 
-function lerTotvs(caminho){
+function lerTotvs(caminho, casa2026){
   const { abas } = abrir(caminho);
   const aba = abas.filter(a=>a.linhas).sort((a,b)=>b.linhas.length-a.linhas.length)[0];
-  const dados = aba.linhas.slice(1).filter(r => r && r[13]);
+  const dados = aba.linhas.slice(1).filter(r => r && r[13] && !FORA_DO_PAINEL.includes(codigoTotvs(r[1])));
   const relato = { linhas: dados.length };
 
   // 1) captação é só TIPO = MATRÍCULA. Rematrícula é outra operação e vai
@@ -160,14 +167,32 @@ function lerTotvs(caminho){
   //    aluno de 2026 (usuário IMPORTADOR). Quando a unidade abre uma MATRÍCULA
   //    nova para um desses, é erro de lançamento — a Mariana Lima Machado
   //    apareceu na captação assim. Quem tem REMATRÍCULA não é captação.
+  //    Desde 05/12/2026 vale também a base de 2026: quem estava matriculado em
+  //    2026 é aluno da casa, tenha a linha de rematrícula ou não (a unidade
+  //    costuma apagá-la para abrir a matrícula nova).
+  //    Exceção, a pedido da coordenação: no Américas o aluno da casa lançado
+  //    como matrícula conta na captação. Lá só sai quem tem a rematrícula
+  //    efetivada, porque aí a matrícula é duplicata do mesmo aluno.
   const daCasa = new Set(dados.filter(r => r[10] === 'REMATRÍCULA' && r[12]).map(r => r[12]));
-  const semLiberadas = dados.filter(r => r[10] === 'MATRÍCULA' && !complementar(r) && !daCasa.has(r[12]));
+  const remEfetiva = new Set(dados.filter(r => r[10] === 'REMATRÍCULA' && r[12] && avancou(r[9])).map(r => r[12]));
+  const ra = r => String(r[12] || '').trim().toUpperCase();
+  //    Com a base de 2026 ela decide sozinha (mais a rematrícula efetivada, que
+  //    faz da matrícula uma duplicata); sem ela, vale a linha de rematrícula.
+  const casa = r => codigoTotvs(r[1]) === 'AM' ? remEfetiva.has(r[12])
+    : casa2026 ? (casa2026.has(ra(r)) || remEfetiva.has(r[12])) : daCasa.has(r[12]);
+  const semLiberadas = dados.filter(r => r[10] === 'MATRÍCULA' && !complementar(r) && !casa(r));
   relato.rematricula = dados.filter(r => r[10] !== 'MATRÍCULA').length;
   relato.complementares = dados.filter(r => r[10] === 'MATRÍCULA' && complementar(r)).length;
+  relato.com2026 = !!casa2026;
   // Quem foi tirado por esta regra fica no relato, para a unidade corrigir o tipo.
-  relato.casaComoMatricula = dados.filter(r => r[10] === 'MATRÍCULA' && !complementar(r) && daCasa.has(r[12]))
-    .map(r => ({ aluno: String(r[13]).trim(), ra: r[12], sit: r[9], serie: r[5],
-      unidade: String(r[1]).replace(/COL[ÉE]GIO E CURSO MATRIZ EDUCA[ÇC][ÃA]O( -)? /,'').trim() }));
+  relato.casaComoMatricula = dados.filter(r => r[10] === 'MATRÍCULA' && !complementar(r) && casa(r))
+    .map(r => { const a26 = casa2026 && casa2026.get(ra(r));
+      return { aluno: String(r[13]).trim(), ra: r[12], sit: r[9], serie: r[5], u: codigoTotvs(r[1]),
+        unidade: CODE[codigoTotvs(r[1])] || codigoTotvs(r[1]),
+        motivo: remEfetiva.has(r[12]) ? 'Já rematriculado: a matrícula é duplicata'
+          : daCasa.has(r[12]) ? 'Tem linha de rematrícula' + (a26 ? '; matriculado em 2026' : '')
+          : 'Matriculado em 2026' + (a26 && a26.unidade !== codigoTotvs(r[1]) ? ' em ' + (CODE[a26.unidade] || a26.unidade) : '') }; })
+    .filter((x, i, v) => v.findIndex(y => y.ra === x.ra) === i);
 
   // 2) uma linha por aluno, ficando com a situação mais avançada
   const posto = s => MATRICULADO.has(s) ? 4 : PRE.has(s) ? 3 : PENDENTE.has(s) ? 2 : 1;
@@ -219,6 +244,51 @@ function lerTotvs(caminho){
   }));
 
   return { captacao, renovacao, remAtivas, relato };
+}
+
+/* ---------------- bases de apoio ---------------- */
+
+// Coluna pelo nome do cabeçalho, na maior aba. Devolve null se o arquivo não é o esperado.
+function abaPorCabecalho(x, exige){
+  if(!x) return null;
+  const { abas } = abrir(x);
+  for(const a of abas.filter(a => a.linhas && a.linhas.length).sort((a, b) => b.linhas.length - a.linhas.length)){
+    const cab = (a.linhas[0] || []).map(v => String(v == null ? '' : v).trim().toUpperCase());
+    if(exige.every(k => cab.includes(k)))
+      return { linhas: a.linhas.slice(1).filter(Boolean), c: (r, k) => r[cab.indexOf(k)] };
+  }
+  return null;
+}
+
+// Aluno da casa = matriculado em 2026 (definição da coordenação, 05/12/2026).
+// Quem em 2026 só foi cancelado, pendente, desistente ou transferido é ex-aluno:
+// se voltar, é captação. Devolve RA → { unidade, serie } ou null sem o arquivo.
+const SIT_2026_ATIVA = new Set(['Matriculado', 'Pré-Matriculado', 'Reserva de vaga - Matriculado', 'Reserva de vaga - Pré-Mat']);
+function lerAlunos2026(x){
+  const T = abaPorCabecalho(x, ['RA', 'SITUACAO 2026']);
+  if(!T) return null;
+  const mapa = new Map();
+  for(const r of T.linhas){
+    const ra = String(T.c(r, 'RA') || '').trim().toUpperCase();
+    if(!ra || !SIT_2026_ATIVA.has(String(T.c(r, 'SITUACAO 2026') || '').trim())) continue;
+    mapa.set(ra, { unidade: codigoTotvs(T.c(r, 'UNIDADE 2026')), serie: T.c(r, 'SERIE 2026') || '' });
+  }
+  return mapa;
+}
+
+// Contratos de 2027 sem assinatura (consulta 2.00.81): sem data de assinatura
+// ou com assinado = N. Devolve { contratos:Set, porRA:Map RA→[contrato] } ou null.
+function lerSemAssinatura(x){
+  const T = abaPorCabecalho(x, ['RA', 'NUMCONTRATO']);
+  if(!T) return null;
+  const contratos = new Set(), porRA = new Map();
+  for(const r of T.linhas){
+    const ra = String(T.c(r, 'RA') || '').trim().toUpperCase(), ct = String(T.c(r, 'NUMCONTRATO') || '').trim();
+    if(!ra || !ct) continue;
+    contratos.add(ct);
+    (porRA.get(ra) || porRA.set(ra, []).get(ra)).push({ contrato: ct, sit: String(T.c(r, 'SITUACAO') || '').trim() });
+  }
+  return { contratos, porRA };
 }
 
 /* ---------------- justificativas ---------------- */
@@ -307,7 +377,7 @@ function lerUnidades(caminho){
   const saida = [];
   for(const a of abas){
     const code = a.nome.trim();
-    if(code==='Resumo' || !a.linhas || !CODE[code]) continue;
+    if(code==='Resumo' || !a.linhas || !CODE[code] || FORA_DO_PAINEL.includes(code)) continue;
     a.linhas.slice(1).forEach((r,i) => {
       const nome = (r[0]||'').toString().trim();
       if(!nome || nome==='85' || /^\d+([.,]\d+)?$/.test(nome)) return;
@@ -395,7 +465,7 @@ function lerMarketplace(caminho){
     if(!mapa.has(k)) mapa.set(k, { ...o, pedidos: [] });
     mapa.get(k).pedidos.push(o);
   }
-  const pessoas = [...mapa.values()].map(p => {
+  const pessoas = [...mapa.values()].filter(p => !FORA_DO_PAINEL.includes(p.code)).map(p => {
     p.pedidos.sort((a,b)=>(POSTO_PGTO[b.status]||0)-(POSTO_PGTO[a.status]||0));
     const melhor = p.pedidos[0];
     return { ...p, status: melhor.status, statusOrig: melhor.statusOrig, valor: melhor.valor,
@@ -433,10 +503,10 @@ const cotaEsperada = filial => /RECREIO/i.test(String(filial||'')) ? COTA_RECREI
 function lerFinanceiro(caminho){
   // Sem a ficha o painel roda sem os rastreios financeiros — mapas vazios e a
   // marca de ausência, para ninguém aparecer como 'sem financeiro' por engano.
-  if(!caminho) return { porRA: new Map(), mensPorRA: new Map(), cobranca: new Map(), creditos: new Map(), contratosRem: new Map(), relato: { ausente: true } };
+  if(!caminho) return { porRA: new Map(), mensPorRA: new Map(), cobranca: new Map(), creditos: new Map(), contratosRem: new Map(), tipoContrato: new Map(), bolsaPorRA: new Map(), relato: { ausente: true } };
   const { abas } = abrir(caminho);
   const aba = abas.filter(a=>a.linhas).sort((a,b)=>b.linhas.length-a.linhas.length)[0];
-  const linhas = aba.linhas.slice(1).filter(r => r && r[3]);
+  const linhas = aba.linhas.slice(1).filter(r => r && r[3] && !/TIJUCA/i.test(String(r[2] || '')));
   const entrada = linhas.filter(r => SERVICO_ENTRADA.test(String(r[34]||'')));
   // DATA_BAIXA traz lixo numérico ("157", "2504") na maior parte das linhas.
   const ehData = v => /^\d{2}\/\d{2}\/\d{4}$/.test(String(v||'').trim());
@@ -464,6 +534,20 @@ function lerFinanceiro(caminho){
     const total = baixas.reduce((a,r) => a + (num(r[44])||0), 0);
     const esperado = cotaEsperada(rs[0][2]);
     const ultima = baixas.length ? baixas[baixas.length-1] : null;
+    // Cota quitada no Totvs: toda parcela viva da entrada (não cancelada, com
+    // valor líquido) está Baixada com dinheiro. Vale mais que o valor de tabela:
+    // há cota com desconto (Intellectus, R$ 150) ou parcelada que soma menos que
+    // R$ 300 e está paga (05/12/2026).
+    const vistasQ = new Set();
+    const vivas = rs.filter(r => {
+      if(String(r[47] || '') === 'Cancelado') return false;
+      if((num(r[42]) || 0) - (num(r[43]) || 0) <= 0.005) return false;
+      const ref = String(r[35] || '').trim();
+      if(ref){ if(vistasQ.has(ref)) return false; vistasQ.add(ref); }
+      return true;
+    });
+    const quitada = vivas.length > 0 && vivas.every(r => String(r[47] || '') === 'Baixado' && (num(r[44]) || 0) > 0);
+    const pagoCota = total >= esperado * 0.98 || quitada;
     porRA.set(ra, {
       ra, aluno: String(rs[0][4]||'').trim(), tipo: rs[0][19],
       servico: (ultima||rs[0])[34], esperado, valor: total,
@@ -472,8 +556,8 @@ function lerFinanceiro(caminho){
       statusBoleto: (ultima||rs[0])[47] || null,
       // A descrição traz a trilha que falta na base de matrículas.
       descricao: rs[0][17] || null, turma: rs[0][23] || null,
-      pago: total >= esperado * 0.98,
-      parcial: total > 0 && total < esperado * 0.98 ? { esperado, pago: total, falta: esperado - total } : null
+      pago: pagoCota, quitada,
+      parcial: !pagoCota && total > 0 && total < esperado * 0.98 ? { esperado, pago: total, falta: esperado - total } : null
     });
   }
 
@@ -582,7 +666,33 @@ function lerFinanceiro(caminho){
     else { o.entradas++; if((num(r[44])||0) > 0) o.entradasPagas++; }
   }
 
-  return { porRA, mensPorRA, cobranca, creditos, contratosRem, relato: {
+  // Tipo de cada contrato: diz se um contrato sem assinatura é da matrícula,
+  // da rematrícula ou do Semi-Integral (CCT, que é complemento).
+  const tipoContrato = new Map();
+  for(const r of linhas){
+    const ct = String(r[24] || '').trim();
+    if(ct && !tipoContrato.has(ct)) tipoContrato.set(ct, { tipo: r[19], curso: String(r[14] || '').trim(),
+      cancelado: /CANCEL/i.test(String(r[26] || '')) });
+  }
+
+  // Bolsa por aluno: quantas entradas e mensalidades vivas, e quantas com valor
+  // líquido zero (valor original menos bolsa/deduções). Bolsista é 100% na
+  // 1ª cota e nas mensalidades (regra da coordenação, 05/12/2026).
+  const bolsaPorRA = new Map();
+  const refsBolsa = new Set();
+  for(const r of linhas){
+    const serv = String(r[34] || '');
+    const ehEnt = SERVICO_ENTRADA.test(serv), ehMens = SERVICO_MENSALIDADE.test(serv);
+    if(!ehEnt && !ehMens) continue;
+    if(String(r[47] || '') === 'Cancelado' || fantasma(r)) continue;
+    const ref = String(r[35] || '').trim();
+    if(ref){ if(refsBolsa.has(ref)) continue; refsBolsa.add(ref); }
+    const o = bolsaPorRA.get(r[3]) || bolsaPorRA.set(r[3], { ent: 0, entZ: 0, mens: 0, mensZ: 0 }).get(r[3]);
+    const zero = (num(r[42]) || 0) - (num(r[43]) || 0) <= 0.005;
+    if(ehEnt){ o.ent++; if(zero) o.entZ++; } else { o.mens++; if(zero) o.mensZ++; }
+  }
+
+  return { porRA, mensPorRA, cobranca, creditos, contratosRem, tipoContrato, bolsaPorRA, relato: {
     linhas: linhas.length, entradas: entrada.length, alunos: todos.length,
     cotaCompleta: todos.filter(x=>x.pago).length,
     parciais: todos.filter(x=>x.parcial).length,
@@ -678,12 +788,9 @@ const CATEGORIAS = [
   { id:'totvs_cancel', chip:'CANCELADO', k:'warn',
     t:'No Totvs como cancelado ou desistente',
     d:'Há registro no Totvs, mas cancelado ou com desistência. Se a cota foi paga, decidir entre estorno e retomada.' },
-  { id:'falta_pagamento', chip:'SEM PAGAMENTO', k:'warn',
-    t:'Na planilha da unidade, sem pagamento nem Totvs',
-    d:'A unidade lançou o aluno na planilha, mas não há pagamento no Marketplace nem no Portal do aluno, e não há matrícula no Totvs. Quem está marcado FLUXO EM BRANCO tem também a coluna FLUXO vazia na planilha — o registro parou antes de qualquer coisa acontecer.' },
-  { id:'pgto_pendente', chip:'COBRANÇA', k:'warn',
-    t:'Pagamento não concluído',
-    d:'Cota gerada e ainda vencida ou em aberto. Cobrança pendente com a família.' },
+  // "Na planilha, sem pagamento nem Totvs" e "Pagamento não concluído" saíram
+  // em 05/12/2026, a pedido da coordenação: muita coisa rastreada. Quem não pagou
+  // e não está no Totvs não é matrícula e sai da captação (ver cruzar()).
   { id:'estorno', chip:'ESTORNO', k:'warn',
     t:'Pagamento estornado',
     d:'A cota foi reembolsada. Reúne todos os estornos, independentemente da situação no Totvs. Confirmar se é desistência.' },
@@ -692,7 +799,7 @@ const CATEGORIAS = [
     d:'Matrícula 2027 no Totvs sem pagamento localizado e sem entrada na planilha do bolsão.' },
   { id:'pre_matriculado', chip:'PRÉ-MATRÍCULA', k:'warn',
     t:'Pré-matriculado no Totvs',
-    d:'Contrato assinado e vaga reservada, mas a matrícula ainda não foi fechada.' },
+    d:'Situação Pré-Matriculado no Totvs: a vaga está reservada e a matrícula ainda não foi fechada. A situação não garante o contrato assinado — a assinatura é conferida à parte, na lista "Contrato da matrícula sem assinatura".' },
   { id:'matriculado', chip:'MATRICULADO', k:'ok',
     t:'Matrícula efetivada',
     d:'Situação Matriculado ou Reserva de vaga - Matriculado no Totvs. É o que conta como matrícula.' }
@@ -715,6 +822,9 @@ const ANOMALIAS_REM = [
   { id:'rem_parcelas_fora', chip:'PARCELAS', k:'warn',
     t:'Contrato com número de parcelas diferente de 12',
     d:'O plano do ano tem 12 mensalidades. Mais ou menos que isso é lançamento incompleto ou duplicado dentro do mesmo contrato.' },
+  { id:'rem_nao_assinado', chip:'SEM ASSINATURA', k:'crit',
+    t:'Contrato da rematrícula sem assinatura',
+    d:'A rematrícula está ativa, mas o contrato de 2027 não tem data de assinatura no Totvs (consulta 2.00.81). A família precisa assinar pelo portal.' },
   { id:'rem_sem_cota', chip:'SEM COTA', k:'warn',
     t:'Rematrícula sem cota de entrada',
     d:'O contrato tem as mensalidades e nenhuma cota de entrada lançada.' }
@@ -742,9 +852,16 @@ const ERROS = [
   { id:'ticket_fora', chip:'VALOR ATÍPICO', k:'warn',
     t:'Anuidade fora da faixa esperada',
     d:'A anuidade calculada ficou fora do intervalo de R$ 1.800 a R$ 40.000. Fora dessa faixa costuma ser separador decimal errado no lançamento — mas pode ser anuidade real alta. Enquanto não se confirma, o aluno fica fora do cálculo do ticket.' },
-  { id:'baixa_sem_valor', chip:'BAIXA SEM VALOR', k:'crit',
-    t:'Cota baixada no Totvs sem nenhum valor',
-    d:'A cota está como Baixada no Totvs, mas o valor baixado é R$ 0,00 e não há pedido pago na Layers. Na tela da unidade a matrícula parece quitada; na prática nenhum dinheiro entrou. Ou a baixa foi lançada sem valor por engano, ou a cota foi dispensada — nos dois casos precisa ser conferida.' },
+  // "Cota baixada no Totvs sem nenhum valor" saiu em 05/12/2026: com a regra de bolsista, os 43 eram bolsistas ou tinham a 1ª cota isenta.
+  { id:'contrato_nao_assinado', chip:'SEM ASSINATURA', k:'crit',
+    t:'Contrato da matrícula sem assinatura',
+    d:'A matrícula está fechada ou pré-fechada, mas o contrato de 2027 não tem data de assinatura no Totvs (ou consta como não assinado). Sai da consulta 2.00.81 "Contratos sem assinatura". A família precisa assinar pelo portal antes de a matrícula valer.' },
+  { id:'sem_cota_paga', chip:'INADIMPLÊNCIA', k:'crit',
+    t:'1ª cota vencida e não paga',
+    d:'Matrícula com parcela da 1ª cota vencida e sem pagamento. Sem pedido na Layers, a cota é do portal, que dá baixa automática: é inadimplência e a família precisa ser cobrada. Se houver pedido na Layers, a baixa é manual: conferir o pedido antes de cobrar.' },
+  { id:'bolsista_cota_cobrada', chip:'BOLSISTA COBRADO', k:'crit',
+    t:'Bolsista com 1ª cota cobrada',
+    d:'As mensalidades têm 100% de bolsa, mas há 1ª cota lançada sem bolsa e em aberto. Vai gerar boleto e inadimplência: a cota precisa receber a bolsa ou ser cancelada. Bolsista sem 1ª cota lançada é normal e não aparece aqui.' },
   { id:'sem_baixa', chip:'FALTA BAIXAR', k:'warn',
     t:'Pago no e-commerce e ainda não baixado no Totvs',
     d:'A família pagou pela Layers e o dinheiro entrou, mas a parcela continua aberta no Totvs. A conciliação é manual: enquanto não for feita, o sistema mostra dívida que não existe e a cobrança pode ser reenviada à família.' }
@@ -765,8 +882,9 @@ function errosDe(p, semFicha){
   // a cota quitada e o painel vê pendente — as duas coisas estão certas.
   const entrouDinheiro = pagouLayers || !!(p.fin && p.fin.valor > 0) ||
     !!(p.cob && p.cob.entradas.some(x => x.baixado));
-  if(!entrouDinheiro && !p.credito && p.cob && p.cob.entradas.some(x => x.zerada)) e.push('baixa_sem_valor');
+  // "Cota baixada sem valor" saiu em 05/12/2026: eram todos bolsistas ou com 1ª cota isenta.
   if(!t || !(MATRICULADO.has(t.sit) || PRE.has(t.sit))) return e;
+  if(p.semAssinatura && p.semAssinatura.length) e.push('contrato_nao_assinado');
   if(!p.cob || (!p.cob.entradas.length && !p.cob.mensalidades)) e.push('sem_financeiro');
   else {
     if(p.cob.dobra) e.push('cota_duplicada');
@@ -812,9 +930,6 @@ function categoria(p, semPlanilha){
   // Todo estorno vai para a mesma lista, seja qual for a situação no Totvs:
   // dinheiro devolvido exige decisão antes de qualquer outra coisa.
   if(p.mkt && p.mkt.status==='Estornado') return 'estorno';
-  if(p.mkt && p.mkt.status==='Pendente / Vencido' && !(p.fin && p.fin.pago)){
-    if(!t || !avancou(t.sit)) return 'pgto_pendente';
-  }
   if(t){
     // "Fora do bolsão" só faz sentido quando existe a planilha para comparar.
     // Sem ela, a situação do Totvs manda sozinha.
@@ -825,15 +940,19 @@ function categoria(p, semPlanilha){
     return 'totvs_cancel';
   }
   if(pago) return 'falta_totvs';
-  // O registro sem FLUXO preenchido é o mesmo problema: o aluno está só na
-  // planilha e nada aconteceu. A coluna em branco vira uma marca na lista.
-  return 'falta_pagamento';
+  // Sem Totvs e sem pagamento: não é matrícula nem pendência rastreada.
+  return null;
 }
 
 /* ---------------- montagem ---------------- */
 
-function cruzar(caminhoTotvs, caminhoUnidades, caminhoMkt, caminhoFin, caminhoJust){
-  const tv = lerTotvs(caminhoTotvs);
+// extras (opcional): { alunos2026, semAssinatura } — as bases de apoio do export
+// diário. Sem elas o motor roda como antes de 05/12/2026.
+function cruzar(caminhoTotvs, caminhoUnidades, caminhoMkt, caminhoFin, caminhoJust, extras){
+  extras = extras || {};
+  const casa2026 = lerAlunos2026(extras.alunos2026);
+  const semAssin = lerSemAssinatura(extras.semAssinatura);
+  const tv = lerTotvs(caminhoTotvs, casa2026);
   const un = lerUnidades(caminhoUnidades);
   const mk = lerMarketplace(caminhoMkt);
   const fin = lerFinanceiro(caminhoFin);
@@ -895,7 +1014,9 @@ function cruzar(caminhoTotvs, caminhoUnidades, caminhoMkt, caminhoFin, caminhoJu
   // RA anterior a 2027 sem rastro de bolsão — nem pedido na Layers, nem reserva
   // de vaga no Totvs — é aluno da casa lançado como matrícula nova. Sai da
   // captação e vai para o aviso de qualidade, para a unidade corrigir o tipo.
-  const semRastro = p => p.totvs && p.totvs.ra && !/^MT27/i.test(String(p.totvs.ra)) && !p.mkt &&
+  // Com a base de 2026 essa adivinhação não é mais preciso: o aluno da casa já
+  // saiu na leitura do Totvs, e o RA antigo que sobra é ex-aluno — captação.
+  const semRastro = p => !casa2026 && p.totvs && p.totvs.ra && !/^MT27/i.test(String(p.totvs.ra)) && !p.mkt &&
     !(p.cob && p.cob.entradas.some(e => e.tipo === 'reserva'));
   tv.relato.tipoAConferir = pessoas.filter(semRastro).map(p => ({ aluno: p.totvs.aluno, ra: p.totvs.ra,
     sit: p.totvs.sit, serie: p.totvs.serie, unidade: CODE[p.code] || p.code, motivo: 'RA de ' + String(p.totvs.ra).slice(2,4) + ' sem bolsão' }));
@@ -921,8 +1042,20 @@ function cruzar(caminhoTotvs, caminhoUnidades, caminhoMkt, caminhoFin, caminhoJu
   });
   tv.relato.pagoComCredito = usados;
 
+  // Contrato da matrícula sem assinatura. Só conta o contrato que não é de
+  // rematrícula nem do Semi-Integral; contrato fora da ficha conta (é novo).
+  const contratoDaMatricula = c => { const t = fin.tipoContrato.get(c.contrato);
+    return !t || (t.tipo !== 'REMATRÍCULA' && t.curso !== 'CCT' && !t.cancelado); };
+  pessoas.forEach(p => {
+    const ra = p.totvs && String(p.totvs.ra || '').toUpperCase();
+    p.semAssinatura = semAssin && ra ? (semAssin.porRA.get(ra) || []).filter(contratoDaMatricula) : [];
+  });
+  tv.relato.assinatura = !!semAssin;
+
   const semPlanilha = un.length === 0;
   pessoas.forEach(p => { p.cat = categoria(p, semPlanilha); p.erros = errosDe(p, !!fin.relato.ausente); });
+  tv.relato.semNada = pessoas.filter(p => !p.cat).length;
+  for(let i = pessoas.length - 1; i >= 0; i--) if(!pessoas[i].cat) pessoas.splice(i, 1);
 
   const dias = iso => {
     if(!iso) return null;
@@ -964,6 +1097,10 @@ function cruzar(caminhoTotvs, caminhoUnidades, caminhoMkt, caminhoFin, caminhoJu
       temMensalidade: p.cob ? p.cob.mensalidades > 0 : false,
       duplicado: p.cob ? p.cob.duplicado : 0,
       erros: p.erros || [],
+      contratosSemAssinatura: (p.semAssinatura || []).map(c => c.contrato),
+      // Bolsa na ficha: 1ª cota 100%, mensalidades 100%, e se há cota lançada.
+      bolsaFin: (() => { const b = t && t.ra ? fin.bolsaPorRA.get(t.ra) : null;
+        return b ? { cota100: b.ent > 0 && b.entZ === b.ent, mens100: b.mens > 0 && b.mensZ === b.mens, temCota: b.ent > 0 } : null; })(),
       resp: g?g.resp:(t?t.respFin:null), tel:g?g.tel:null, email:g?g.email:null,
       plan: !!u, fluxo: u?u.fluxo:null, linha: u?u.linha:null,
       ticket: u?u.ticket:null, mensalidade: u?u.mensalidade:null, bolsa: u?u.bolsa:null,
@@ -991,7 +1128,7 @@ function cruzar(caminhoTotvs, caminhoUnidades, caminhoMkt, caminhoFin, caminhoJu
     a.semBolsa = m ? m.semBolsa : false;
   });
 
-  const renov = montarRenovacao(tv, fin);
+  const renov = montarRenovacao(tv, fin, semAssin);
   return { CODE, ORDER, itens, renov, totvs: tv, unidades: un, mkt: mk, fin, just };
 }
 
@@ -999,7 +1136,7 @@ function cruzar(caminhoTotvs, caminhoUnidades, caminhoMkt, caminhoFin, caminhoJu
 
 // Junta as linhas ativas do cadastro com os contratos da ficha e devolve o
 // que o painel precisa: o andamento por unidade, o ticket e as anomalias.
-function montarRenovacao(tv, fin){
+function montarRenovacao(tv, fin, semAssin){
   const ativas = tv.remAtivas || [];
   const contratos = [...(fin.contratosRem || new Map()).values()];
   const semFicha = !!fin.relato.ausente;
@@ -1040,6 +1177,9 @@ function montarRenovacao(tv, fin){
   const anomDe = a => {
     const e = [];
     if(a.duplicado) e.push('duas_turmas');
+    if(semAssin && (semAssin.porRA.get(String(a.ra || '').toUpperCase()) || []).some(c => {
+      const t = fin.tipoContrato.get(c.contrato); return t && t.tipo === 'REMATRÍCULA' && !t.cancelado; }))
+      e.push('rem_nao_assinado');
     if(semFicha) return e;
     if(a.semBolsa.length) e.push('contrato_sem_bolsa');
     const vivos = a.contratos.filter(c => c.sit !== 'CANCELADO');
@@ -1048,7 +1188,9 @@ function montarRenovacao(tv, fin){
     if(vivos.some(c => c.mens.length && !c.entradas && !c.avista)) e.push('rem_sem_cota');
     return e;
   };
-  alunos.forEach(a => { a.anomalias = anomDe(a); });
+  alunos.forEach(a => { a.anomalias = anomDe(a);
+    const b = (fin.bolsaPorRA || new Map()).get(a.ra);
+    a.bolsista = !!(b && b.mens > 0 && b.mensZ === b.mens); });
 
   const anomalias = ANOMALIAS_REM.map(d => {
     const ls = alunos.filter(a => a.anomalias.includes(d.id));
@@ -1078,6 +1220,7 @@ function montarRenovacao(tv, fin){
     return { code: c, nome: CODE[c], total: it.length, elegiveis: elegPorUni[c] || 0,
       renovados: it.filter(a => a.matriculado).length, pre: it.filter(a => a.pre).length,
       anomalos: it.filter(a => a.anomalias.length).length,
+      bolsistas: it.filter(a => a.bolsista && (a.matriculado || a.pre)).length,
       ticket: mediana(tk), nTicket: tk.length };
   }).sort((a, b) => b.renovados - a.renovados);
 
@@ -1089,11 +1232,12 @@ function montarRenovacao(tv, fin){
     elegiveis: (tv.renovacao || []).length,
     ticket: mediana(tkRede), nTicket: tkRede.length,
     comAnomalia: alunos.filter(a => a.anomalias.length).length,
+    bolsistas: alunos.filter(a => a.bolsista && (a.matriculado || a.pre)).length,
     placar, anomalias, semFicha
   };
 }
 
-module.exports = { cruzar, lerJustificativas, CATEGORIAS, ERROS, CODE, ORDER, MATRICULADO, PRE, PENDENTE, ENCERRADO, parecenca, SUGERE };
+module.exports = { cruzar, lerJustificativas, lerAlunos2026, lerSemAssinatura, FORA_DO_PAINEL, CATEGORIAS, ERROS, CODE, ORDER, MATRICULADO, PRE, PENDENTE, ENCERRADO, parecenca, SUGERE };
 
 if(require.main === module){
   const [a,b,c,e] = process.argv.slice(2);

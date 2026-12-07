@@ -8,6 +8,11 @@ Salvo aqui em 26/08/2026, tirado da pasta temporária da sessão onde foi escrit
 1. Às 10h o Agendador de Tarefas roda `exportar-totvs.cmd` ("Painel Matriculas - Exportar Totvs"):
    a Ficha cadastral (consulta 2.00.12.2) e a Ficha financeira (2.00.16, coligada 8) saem do
    WebService do Totvs para `relatorios\<DD de mês>`. Registro em `logs\exportacao.log`.
+   Junto saem duas bases de apoio (se falharem, o painel roda sem elas):
+   `Alunos 2026.XLSX` (2.00.12.2 de 2026: aluno da casa = matriculado em 2026) e
+   `Contratos sem assinatura.XLSX` (2.00.81, filial por filial). Para refazer só uma:
+   `node motor\exportar-totvs.js --so contratos`.
+   Desde 05/12/2026 a Tijuca está fora do painel (`FORA_DO_PAINEL` em `motor/cruzar.js`).
 2. Exportar o `itens_da_venda` da Layers (Dashboard de Pagamentos > Vendas > Itens > "..." >
    Fazer download de resultados) para a mesma pasta do dia.
 3. Rodar `atualizar.cmd` e publicar o painel no claude.ai.

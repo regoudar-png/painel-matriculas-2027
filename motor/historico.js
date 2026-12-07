@@ -46,6 +46,11 @@ const porDia = new Map();
 pastas.forEach(p => porDia.set(p.d, p));
 const fila = [...porDia.values()].sort((a, b) => a.d.localeCompare(b.d));
 
+// Quem estava matriculado em 2026 não muda de um dia para outro: a base de 2026
+// mais recente vale para a curva inteira. Assim o passado segue a mesma regra
+// de aluno da casa do painel de hoje (05/12/2026), sem degrau na curva.
+const a2026 = pastas.map(p => path.join(p.dir, 'Alunos 2026.XLSX')).filter(f => fs.existsSync(f)).pop() || null;
+
 // O que já está calculado fica: refazer dois meses de cruzamento toda vez só
 // para acrescentar o dia de hoje é desperdício, e o passado não muda.
 // "node motor/historico.js --tudo" recalcula do zero.
@@ -55,6 +60,8 @@ if(!tudo && fs.existsSync(SAIDA)){
   try{ const j = JSON.parse(fs.readFileSync(SAIDA, 'utf8'));
     if(j && Array.isArray(j.dias)) antigos = j.dias; }catch(e){}
 }
+// Ponto calculado com a regra antiga de aluno da casa é refeito quando a base de 2026 chega.
+if (a2026) antigos = antigos.filter(x => x.regra === 2026);
 const jaTem = new Set(antigos.map(x => x.d));
 const faltam = fila.filter(p => !jaTem.has(p.d));
 
@@ -72,12 +79,12 @@ const dias = antigos.slice();
 for (const p of faltam) {
   const t0 = Date.now();
   let r;
-  try { r = C.cruzar(p.cad, null, p.mkt, p.fin, null); }
+  try { r = C.cruzar(p.cad, null, p.mkt, p.fin, null, { alunos2026: a2026 }); }
   catch (e) { console.log(p.d + '  FALHOU: ' + e.message); continue; }
   const pnl = M.montar(r, null, {});
   const rp = (pnl.rem && pnl.rem.placar) || [];
   const ponto = {
-    d: p.d,
+    d: p.d, regra: a2026 ? 2026 : 1,
     cap:    porUni(pnl.cap.placar, 'mat'),
     capPre: porUni(pnl.cap.placar, 'pre'),
     rem:    porUni(rp, 'renovados'),

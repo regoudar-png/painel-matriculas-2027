@@ -15,6 +15,11 @@
  *                  MATRÍCULA é que carrega o aluno: virou captação
  *   ra2026         RA de 2026 que nunca teve rematrícula — a confirmar
  *
+ * Com a base de 2026 (a2026, desde 05/12/2026) aluno da casa é quem estava
+ * matriculado em 2026 — a definição da coordenação. O rol de rematrículas e o
+ * RA MT26 deixam de decidir: quem em 2026 só foi cancelado ou pendente é
+ * ex-aluno e volta como captação. A classe ra2026 some.
+ *
  * Funciona no Node e no navegador: recebe as planilhas já lidas ({abas}). */
 
 const CASA_UNI = [['NOVA IGUA', 'NI'], ['TAQUARA', 'TQ'], ['CAXIAS', 'CX'], ['BANGU', 'BG'],
@@ -24,7 +29,8 @@ const casaSemAcento = s => String(s == null ? '' : s).normalize('NFD').replace(/
   .toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const casaUnidade = s => { const n = casaSemAcento(s);
   for (const [k, c] of CASA_UNI) if (n.indexOf(k) >= 0) return c; return '??'; };
-const casaEfetiva = s => s === 'Matriculado' || s === 'Pré-Matriculado';
+const casaEfetiva = s => s === 'Matriculado' || s === 'Pré-Matriculado' ||
+  s === 'Reserva de vaga - Matriculado' || s === 'Reserva de vaga - Pré-Mat';
 
 // A maior aba e um leitor de coluna pelo nome do cabeçalho.
 function casaAba(wb, exige) {
@@ -69,7 +75,7 @@ const casaBr = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso
  * hoje: 'AAAA-MM-DD' do export.
  * Devolve { casa, rol } — casa vai para o painel, rol volta para o molde.
  */
-function casaIrregular(cad, fin, mkt, rol, hoje) {
+function casaIrregular(cad, fin, mkt, rol, hoje, a2026) {
   const T = casaAba(cad, ['RA', 'TIPO MATRICULA', 'SITUACAO MATRICULA', 'NOME ALUNO']);
   if (!T) return { casa: null, rol: rol || null };
   const linhas = T.linhas.filter(r => T.c(r, 'RA') && !/\bTESTE\b/i.test(String(T.c(r, 'NOME ALUNO') || '')));
@@ -95,6 +101,15 @@ function casaIrregular(cad, fin, mkt, rol, hoje) {
   if (rol && rol.geradoEm && rol.geradoEm < hoje)
     for (const h of ativos) if (!temRem.has(h) && !vistas[h]) vistas[h] = casaBr(rol.geradoEm);
   temRem.forEach(h => { ativos.add(h); delete vistas[h]; });
+
+  // Base de 2026: RA → unidade de 2026, só de quem estava matriculado.
+  const A = casaAba(a2026, ['RA', 'SITUACAO 2026']);
+  const mat2026 = A ? new Map() : null;
+  if (A) for (const r of A.linhas) {
+    const st = String(A.c(r, 'SITUACAO 2026') || '');
+    if (!/^(Matriculado|Pré-Matriculado|Reserva de vaga - (Matriculado|Pré-Mat))$/.test(st)) continue;
+    mat2026.set(String(A.c(r, 'RA') || '').trim().toUpperCase(), casaUnidade(A.c(r, 'UNIDADE 2026')));
+  }
 
   // Financeiro: contratos de MATRÍCULA do aluno — 1ª cota paga e bolsas.
   const F = casaAba(fin, ['RA', 'TIPO MATRICULA', 'CODCONTRATO', 'SERVICO', 'VALOR_BAIXADO']);
@@ -122,17 +137,24 @@ function casaIrregular(cad, fin, mkt, rol, hoje) {
 
   const itens = [];
   for (const [ra, rs] of porRA) {
-    if (ra >= 'MT27') continue;
+    // RA de 2027 não estudou em 2026 — salvo quando a base de 2026 diz que sim.
+    if (ra >= 'MT27' && !(mat2026 && mat2026.has(ra.toUpperCase()))) continue;
     const mats = rs.filter(r => T.c(r, 'TIPO MATRICULA') === 'MATRÍCULA' && casaEfetiva(T.c(r, 'SITUACAO MATRICULA'))
       && String(T.c(r, 'CURSO') || '').trim() !== 'CCT' && !/semi-?integral/i.test(String(T.c(r, 'GRADE') || '')));
     if (!mats.length) continue;
-    const hr = casaHash(ra), ativo = ativos.has(hr), ra26 = ra.slice(0, 4) === 'MT26';
-    if (!ativo && !ra26) continue;            // ex-aluno que voltou: é captação de verdade
-    // O Américas fica de fora desta conferência, a pedido da usuária (04/12/2026).
-    if (casaUnidade(T.c(mats[0], 'NOMEFANTASIA') || T.c(mats[0], 'NOME')) === 'AM') continue;
-    const m = mats.find(r => T.c(r, 'SITUACAO MATRICULA') === 'Matriculado') || mats[0];
+    const hr = casaHash(ra), ra26 = ra.slice(0, 4) === 'MT26';
     const rem = rs.filter(r => T.c(r, 'TIPO MATRICULA') === 'REMATRÍCULA');
     const remSt = [...new Set(rem.map(r => T.c(r, 'SITUACAO MATRICULA')))];
+    const uni26 = mat2026 ? mat2026.get(ra.toUpperCase()) : null;
+    // Rematrícula efetivada torna a matrícula duplicata, seja quem for o aluno.
+    const ativo = mat2026 ? (!!uni26 || remSt.some(casaEfetiva)) : ativos.has(hr);
+    if (!ativo && (mat2026 || !ra26)) continue;   // ex-aluno que voltou: é captação de verdade
+    const u = casaUnidade(T.c(mats[0], 'NOMEFANTASIA') || T.c(mats[0], 'NOME'));
+    // O Américas fica de fora desta conferência, a pedido da usuária (04/12/2026):
+    // lá o aluno da casa lançado como matrícula conta na captação.
+    // A Tijuca saiu do painel em 05/12/2026.
+    if (u === 'AM' || u === 'TJ') continue;
+    const m = mats.find(r => T.c(r, 'SITUACAO MATRICULA') === 'Matriculado') || mats[0];
     let classe, motivo;
     if (remSt.some(casaEfetiva)) {
       classe = 'rematriculado';
@@ -140,6 +162,10 @@ function casaIrregular(cad, fin, mkt, rol, hoje) {
     } else if (rem.length) {
       classe = 'migrado';
       motivo = 'Rematrícula ficou ' + remSt.join('/') + '. A MATRÍCULA nova é que carrega o aluno';
+    } else if (mat2026) {
+      classe = 'migrado';
+      motivo = 'Matriculado em 2026' + (uni26 && uni26 !== u ? ' (' + uni26 + ')' : '') +
+        ', sem linha de rematrícula' + (vistas[hr] ? ' (vista até ' + vistas[hr] + ')' : '') + '. Aberta uma MATRÍCULA nova';
     } else if (ativo) {
       classe = 'migrado';
       motivo = 'Rematrícula apagada do Totvs' + (vistas[hr] ? ': vista até ' + vistas[hr] : '') + '. Aberta uma MATRÍCULA nova';
@@ -150,7 +176,7 @@ function casaIrregular(cad, fin, mkt, rol, hoje) {
     const f = finRA.get(ra);
     const nome = String(T.c(m, 'NOME ALUNO')).trim();
     itens.push({
-      u: casaUnidade(T.c(m, 'NOMEFANTASIA') || T.c(m, 'NOME')), ra, nome,
+      u, ra, nome, uni2026: uni26 || null,
       curso: T.c(m, 'CURSO'), serie: T.c(m, 'SÉRIE'), grade: T.c(m, 'GRADE') || null,
       sit: T.c(m, 'SITUACAO MATRICULA'), quem: T.c(m, 'USUARIO CRIACAO') || null,
       dtMat: casaSerial(T.c(m, 'DATA MATRICULA')),
@@ -169,7 +195,7 @@ function casaIrregular(cad, fin, mkt, rol, hoje) {
     p.n++; p[i.classe]++; });
 
   return {
-    casa: { geradoEm: hoje, nAtivos: ativos.size, itens, porUni },
+    casa: { geradoEm: hoje, nAtivos: mat2026 ? mat2026.size : ativos.size, com2026: !!mat2026, itens, porUni },
     rol: { geradoEm: (rol && rol.geradoEm > hoje) ? rol.geradoEm : hoje, v: 2, h: casaEmpacotar(ativos), vistas }
   };
 }

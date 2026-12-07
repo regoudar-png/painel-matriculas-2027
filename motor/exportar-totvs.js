@@ -4,6 +4,13 @@
 //   Ficha cadastral.XLSX   = consulta 2.00.12.2 "DADOS ALUNOS E RESPONSÁVEIS - TODAS AS FILIAIS"
 //   Ficha financeira.XLSX  = consulta 2.00.16   "MATRICULA GERAL - FICHA FINANCEIRA" (coligada 8)
 //
+// E duas bases de apoio, que não travam a rotina se falharem (o painel segue sem elas):
+//
+//   Alunos 2026.XLSX               = 2.00.12.2 do ano anterior, só RA, unidade e situação.
+//                                    Diz quem é aluno da casa: matriculado em 2026.
+//   Contratos sem assinatura.XLSX  = 2.00.81 "Contratos sem assinatura", filial por filial.
+//                                    Contrato de 2027 sem data de assinatura ou com assinado = N.
+//
 //   node motor/exportar-totvs.js [--ano 2027] [--pasta "C:\...\05 de dezembro"]
 //
 // Sem --pasta, grava em painel-matriculas\relatorios\<DD de mês de hoje>, criando a pasta.
@@ -77,14 +84,14 @@ const desescapar = s => s
   .replace(/&amp;/g, '&');
 const nomeCampo = n => n.replace(/_x([0-9A-Fa-f]{4})_/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
 
-async function consultar(codSentenca, parametros) {
+async function consultar(codSentenca, parametros, contexto = 'CODCOLIGADA=8;CODSISTEMA=S') {
   const op = 'RealizarConsultaSQLContexto';
   const corpo = '<?xml version="1.0" encoding="utf-8"?>' +
     '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tot="http://www.totvs.com/">' +
     '<soapenv:Body><tot:' + op + '>' +
     '<tot:codSentenca>' + esc(codSentenca) + '</tot:codSentenca><tot:codColigada>0</tot:codColigada>' +
     '<tot:codSistema>S</tot:codSistema><tot:parameters>' + esc(parametros) + '</tot:parameters>' +
-    '<tot:contexto>CODCOLIGADA=8;CODSISTEMA=S</tot:contexto>' +
+    '<tot:contexto>' + esc(contexto) + '</tot:contexto>' +
     '</tot:' + op + '></soapenv:Body></soapenv:Envelope>';
   const resp = await fetch(BASE.replace(/\/+$/, '') + '/wsConsultaSQL/IwsConsultaSQL', {
     method: 'POST',
@@ -111,6 +118,8 @@ async function consultar(codSentenca, parametros) {
 const RE_DATA = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?/;
 function celula(v) {
   if (v == null || v === '') return { v: null };
+  const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
+  if (br) return { v: (Date.UTC(+br[3], +br[2] - 1, +br[1]) - Date.UTC(1899, 11, 30)) / 86400000, t: 'n', s: 3 };
   const d = RE_DATA.exec(v);
   if (d) {
     const ms = Date.UTC(+d[1], +d[2] - 1, +d[3], +d[4], +d[5], +d[6], d[7] ? +(d[7] + '00').slice(0, 3) : 0);
@@ -133,11 +142,37 @@ function gravar(arquivo, colunas, registros) {
 }
 
 /* ---------------- execução ---------------- */
+const ANO_ANTERIOR = String(+ANO - 1);
+// Filiais da coligada 8. A 2.00.81 só responde dentro do contexto de uma filial.
+const FILIAIS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 14];
+const COLS_2026 = ['RA', 'NOME ALUNO', 'UNIDADE ' + ANO_ANTERIOR, 'SERIE ' + ANO_ANTERIOR,
+  'SITUACAO ' + ANO_ANTERIOR, 'TIPO ' + ANO_ANTERIOR];
+const COLS_ASSIN = ['FILIAL', 'RA', 'ALUNO', 'NUMCONTRATO', 'DATA MATRICULA', 'SITUACAO', 'ANO LETIVO'];
+
 const BASES = [
   { arquivo: 'Ficha cadastral.XLSX', sentenca: '2.00.12.2', colunas: COLS_CAD,
     parametros: () => '$CODUSUARIO=' + USUARIO + ';ANOLETIVO=' + ANO },
   { arquivo: 'Ficha financeira.XLSX', sentenca: '2.00.16', colunas: COLS_FIN,
     parametros: () => '$CODCOLIGADA=8;ANOLETIVO=' + ANO },
+  // Cabeçalho próprio (não "SITUACAO MATRICULA") para o painel não confundir com a ficha de 2027.
+  { arquivo: 'Alunos ' + ANO_ANTERIOR + '.XLSX', colunas: COLS_2026, opcional: true,
+    buscar: async () => (await consultar('2.00.12.2', '$CODUSUARIO=' + USUARIO + ';ANOLETIVO=' + ANO_ANTERIOR))
+      .map(r => ({ 'RA': r['RA'], 'NOME ALUNO': r['NOME ALUNO'], ['UNIDADE ' + ANO_ANTERIOR]: r['NOMEFANTASIA'],
+        ['SERIE ' + ANO_ANTERIOR]: r['SÉRIE'], ['SITUACAO ' + ANO_ANTERIOR]: r['SITUACAO MATRICULA'],
+        ['TIPO ' + ANO_ANTERIOR]: r['TIPO MATRICULA'] })) },
+  { arquivo: 'Contratos sem assinatura.XLSX', colunas: COLS_ASSIN, opcional: true, minimo: 1,
+    buscar: async () => {
+      const todos = [];
+      for (const f of FILIAIS) {
+        const regs = await consultar('2.00.81', 'PLN_Sheet1$B1=' + ANO + ';$codcoligada=8;$codfilial=' + f,
+          'CODCOLIGADA=8;CODFILIAL=' + f + ';CODSISTEMA=S');
+        // A coluna "TipoMatricula" da consulta traz, na verdade, a situação da matrícula.
+        for (const r of regs) todos.push({ 'FILIAL': r.Filial, 'RA': r.RA, 'ALUNO': r.Aluno,
+          'NUMCONTRATO': r.NumContrato, 'DATA MATRICULA': r.DtMatricula, 'SITUACAO': r.TipoMatricula,
+          'ANO LETIVO': r.AnoLetivo });
+      }
+      return todos;
+    } },
 ];
 
 (async () => {
@@ -145,14 +180,25 @@ const BASES = [
   if (!/raizeducacao160286/.test(BASE)) throw new Error('Endereço do Totvs não é o de produção (160286): ' + BASE);
   fs.mkdirSync(DESTINO, { recursive: true });
   console.log(new Date().toLocaleString('pt-BR'), '| ano letivo', ANO, '| pasta', DESTINO);
-  for (const b of BASES) {
+  let falhas = 0;
+  // --so "Alunos" exporta só as bases cujo arquivo contém o texto (para testes e reposição).
+  const so = flag('so', '');
+  for (const b of BASES.filter(x => !so || x.arquivo.toLowerCase().includes(so.toLowerCase()))) {
     const t0 = Date.now();
-    const regs = await consultar(b.sentenca, b.parametros());
-    if (regs.length < 100) throw new Error(b.arquivo + ': só ' + regs.length + ' linhas; algo está errado, nada foi gravado.');
+    let regs;
+    try {
+      regs = b.buscar ? await b.buscar() : await consultar(b.sentenca, b.parametros());
+      if (regs.length < (b.minimo || 100)) throw new Error(b.arquivo + ': só ' + regs.length + ' linhas; algo está errado, nada foi gravado.');
+    } catch (e) {
+      if (!b.opcional) throw e;
+      // Base de apoio: registra e segue. O painel usa a da véspera, se houver.
+      console.log('   aviso:', b.arquivo, 'não saiu:', e.message); falhas++; continue;
+    }
     const desconhecidas = new Set();
     regs.forEach(r => Object.keys(r).forEach(k => { if (!b.colunas.includes(k)) desconhecidas.add(k); }));
     if (desconhecidas.size) console.log('   aviso: colunas novas no Totvs, fora do arquivo:', [...desconhecidas].join(', '));
     gravar(path.join(DESTINO, b.arquivo), b.colunas, regs);
     console.log('  ', b.arquivo, '|', regs.length, 'linhas |', Math.round((Date.now() - t0) / 1000), 's');
   }
+  if (falhas) console.log('   ' + falhas + ' base(s) de apoio ficaram de fora hoje.');
 })().catch(e => { console.error('ERRO:', e.message); process.exit(1); });

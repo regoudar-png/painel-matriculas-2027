@@ -9,6 +9,7 @@
   --line:#D3E2F1; --line-2:#E8F1F9;
   --brand:#1C61AC; --neon:#33FF99; --laranja:#FA4F02;
   --crit:#FA4F02; --crit-bg:#FFF1EA; --crit-line:#FBD4C0;
+  --grave:#C8102E; --grave-bg:#FDECEE; --grave-line:#F4B6BF;
   --warn:#A35A12; --warn-bg:#FDF3E9; --warn-line:#EFD9C2;
   --ok:#009639; --ok-bg:#E7FBF1; --ok-line:#B9E8CE;
   --info:#1C61AC; --info-bg:#EDF4FB; --info-line:#D3E2F1;
@@ -22,6 +23,7 @@
   --line:#1E3E5C; --line-2:#183349;
   --brand:#5FA8E0; --neon:#33FF99; --laranja:#FF8348;
   --crit:#FF8348; --crit-bg:#2B1409; --crit-line:#4A2612;
+  --grave:#FF6B7A; --grave-bg:#2E0F14; --grave-line:#5C1F28;
   --warn:#DCA23A; --warn-bg:#251B0A; --warn-line:#443415;
   --ok:#2FBE76; --ok-bg:#0B2418; --ok-line:#17452C;
   --info:#5FA8E0; --info-bg:#0F2337; --info-line:#1E3E5C;
@@ -35,6 +37,7 @@
   --line:#1E3E5C; --line-2:#183349;
   --brand:#5FA8E0; --neon:#33FF99; --laranja:#FF8348;
   --crit:#FF8348; --crit-bg:#2B1409; --crit-line:#4A2612;
+  --grave:#FF6B7A; --grave-bg:#2E0F14; --grave-line:#5C1F28;
   --warn:#DCA23A; --warn-bg:#251B0A; --warn-line:#443415;
   --ok:#2FBE76; --ok-bg:#0B2418; --ok-line:#17452C;
   --info:#5FA8E0; --info-bg:#0F2337; --info-line:#1E3E5C;
@@ -119,7 +122,25 @@ header.top::after{content:"";display:block;height:3px;
 @media (max-width:640px){.curva-leg{font-size:12px}}
 
 /* ---------- panorama ---------- */
-.panorama{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;padding:20px 0 4px}
+.panorama{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;padding:20px 0 4px}
+/* Total: não é aba, só soma os outros cartões. */
+.pcard.total{cursor:default;background:var(--ink);color:var(--ground);border-color:var(--ink)}
+.pcard.total:hover{border-color:var(--ink)}
+.pcard.total .nm,.pcard.total .fonte,.pcard.total .pc-meta .a,.pcard.total .pc-meta .b,
+.pcard.total .pc-legend{color:inherit;opacity:.75}
+.pcard.total .pc-legend b{color:inherit}
+/* Aluno da casa como matrícula: erro grave, fundo vermelho claro e ícone de alerta. */
+.pcard.grave{background:var(--grave-bg);border-color:var(--grave-line)}
+.pcard.grave:hover{border-color:var(--grave)}
+.pcard.grave[aria-selected="true"]{border-color:var(--grave)}
+.pcard.grave[aria-selected="true"]::after{background:var(--grave)}
+.pc-alerta{width:22px;height:22px;flex:none;color:var(--grave)}
+/* Avisos de qualidade, uma caixa por unidade. */
+.q-uni{border-top:1px solid var(--line-2)}
+.q-uni summary{cursor:pointer;padding:10px 15px;font-size:13px;color:var(--ink-2)}
+.q-uni summary:hover{background:var(--line-2)}
+.q-uni summary b{color:var(--ink)}
+.q-uni .ab{color:var(--grave);font-weight:700}
 @media (max-width:840px){.panorama{grid-template-columns:1fr}}
 .pcard{position:relative;text-align:left;font:inherit;color:inherit;cursor:pointer;
  background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0;overflow:hidden;
@@ -197,6 +218,18 @@ section{margin-top:26px}
 .exig-bt[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
 .exig-nota{font-size:11.5px;color:var(--faint);max-width:74ch}
 .exig-nota b{font-weight:800;color:var(--crit)}
+/* A conta que fecha: pagamentos ↔ matrículas. */
+.conta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;padding:10px 14px;
+ border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:12.5px;color:var(--ink-2)}
+.conta .t{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:6px}
+.conta .p{display:inline-flex;flex-direction:column;align-items:center;padding:2px 8px;border-radius:6px;line-height:1.15}
+.conta .p b{font-family:Poppins,"Century Gothic",sans-serif;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.conta .p span{font-size:10.5px;color:var(--muted);white-space:nowrap}
+.conta .op{font-size:15px;color:var(--muted)}
+.conta .fim{background:var(--ok-bg)}
+.conta .fim.nao{background:var(--crit-bg)}
+.conta .ok{font-size:12px;color:var(--ok);font-weight:700}
+.conta .ok.nao{color:var(--crit)}
 @media (max-width:760px){
  .vao{flex:1 1 100%;flex-direction:row;gap:8px;padding:7px 12px;justify-content:flex-start}
  .vao .seta{display:none}
@@ -448,6 +481,15 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
 
 <div class="wrap">
   <div class="panorama" role="tablist" aria-label="Visões do painel">
+    <div class="pcard total" id="cardTotal" role="presentation">
+      <div class="pc-top"><span class="nm">Total de matrículas 2027</span><span class="fonte">Totvs</span></div>
+      <div class="pc-mid">
+        <span class="pc-big" id="totBig">—</span>
+        <span class="pc-meta"><span class="a" id="totA"></span>
+          <span class="b" id="totB"></span></span></div>
+      <div class="pc-legend" id="totLeg"></div>
+    </div>
+
     <button class="pcard" type="button" id="tab-cap" role="tab" aria-selected="true" aria-controls="pane-cap">
       <div class="pc-top"><span class="sq" style="background:var(--ok)"></span>
         <span class="nm">Captação</span><span class="fonte">E-commerce · Totvs · Financeiro</span></div>
@@ -470,9 +512,12 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
       <div class="pc-legend" id="remLeg"></div>
     </button>
 
-    <button class="pcard" type="button" id="tab-casa" role="tab" aria-selected="false" aria-controls="pane-casa">
-      <div class="pc-top"><span class="sq" style="background:var(--crit)"></span>
-        <span class="nm">Aluno da casa como matrícula</span><span class="fonte">Totvs · Financeiro</span></div>
+    <button class="pcard grave" type="button" id="tab-casa" role="tab" aria-selected="false" aria-controls="pane-casa">
+      <div class="pc-top"><svg class="pc-alerta" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2.5 1.5 21h21L12 2.5z" fill="currentColor"/>
+          <rect x="11" y="9" width="2" height="6.5" rx="1" fill="#fff"/>
+          <circle cx="12" cy="18" r="1.25" fill="#fff"/></svg>
+        <span class="nm">Atenção · Aluno da casa como matrícula</span><span class="fonte">Totvs</span></div>
       <div class="pc-mid">
         <span class="pc-big" id="casaBig">—</span>
         <span class="pc-meta"><span class="a" id="casaA"></span>
@@ -496,6 +541,7 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
         <span class="hint">Clique num contador para filtrar as listas.</span></div>
       <div class="kpis" id="kpis"></div>
       <div class="exig" id="exig"></div>
+      <div class="conta" id="conta"></div>
     </section>
 
     <section id="curva-sec">
@@ -565,8 +611,9 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-si
     <section id="secCasa" style="margin-top:0">
       <div class="shead"><h2>Aluno da casa lançado como matrícula</h2>
         <span class="hint" id="casaHint"></span></div>
-      <p class="casa-def">Aluno da casa: ativo em 2026 (teve a rematrícula que o Totvs gerou para 2027) ou com RA de 2026.
-        Entra quem está <b>Matriculado</b> ou <b>Pré-Matriculado</b> numa MATRÍCULA (captação). O Semi-Integral fica de fora.
+      <p class="casa-def">Aluno da casa: <b>matriculado em 2026</b> no Totvs. Quem em 2026 só foi cancelado, pendente ou desistente é ex-aluno e volta como captação.
+        Entra quem está <b>Matriculado</b> ou <b>Pré-Matriculado</b> numa MATRÍCULA (captação) em vez de REMATRÍCULA. O Semi-Integral fica de fora.
+        O Américas fica de fora: lá o aluno da casa lançado como matrícula conta na captação.
         Use os botões de unidade acima para ver uma unidade só.</p>
       <div class="ctrl" id="casaFiltro" role="group" aria-label="Separar os casos"></div>
       <div class="casa-res" id="casaRes"></div>
@@ -589,7 +636,7 @@ const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&l
 const nf = n => Number(n).toLocaleString('pt-BR');
 const KC = {crit:'var(--crit)',warn:'var(--warn)',ok:'var(--ok)',info:'var(--info)'};
 // Rótulo dos botões de unidade: sigla, menos Américas, que vai por extenso.
-const SIGLA = {BG:'BG',CG:'CG',AM:'Américas',CX:'CX',RM:'RM',TQ:'TQ',TJ:'TJ',NI:'NI',MD:'MD',RT:'RT',SJ:'SJ'};
+const SIGLA = {BG:'BG',CG:'CG',AM:'Américas',CX:'CX',RM:'RM',TQ:'TQ',NI:'NI',MD:'MD',RT:'RT',SJ:'SJ'};
 
 let aba='cap', uni=null, fkpi=null, fvao=null, fexig=false, abertos={};
 
@@ -664,7 +711,8 @@ const CV = [
 // Soma da unidade escolhida, ou da rede toda.
 const cvV = (p, k) => { const o = p[k] || {};
   if(uni) return o[uni] || 0;
-  let t = 0; for(const c in o) t += o[c] || 0; return t; };
+  // Só as unidades do painel: ponto antigo pode trazer unidade que saiu (Tijuca).
+  let t = 0; for(const c in o) if(ORDER.includes(c)) t += o[c] || 0; return t; };
 // A linha mede o mesmo que o cartão acima dela: fechadas mais pré. Dois
 // números diferentes para a mesma coisa, a um palmo um do outro, seria pior
 // do que não somar. A composição aparece na dica e na tabela.
@@ -952,21 +1000,42 @@ const VAO = {
   // Cancelado e desistente fica fora: não é pendência, não há o que concluir.
   // Ele continua inteiro na lista CANCELADO, que é onde se decide estorno ou
   // retomada.
-  totvs_sem_fechar: i => i.ra && !i.matriculado && !i.pre && i.cat !== 'totvs_cancel'
+  // Só quem já pagou: pendente sem pagamento não é matrícula (05/12/2026).
+  totvs_sem_fechar: i => i.ra && !i.matriculado && !i.pre && !encerradoTv(i) && (i.pagoM || i.pagoP)
 };
+// Cancelado, desistente e transferido não são matrícula viva: ficam fora de
+// "Lançados no Totvs" (05/12/2026), que antes passava das cotas pagas por isso.
+const encerradoTv = i => /^(Cancelado|Reserva de vaga - Cancelada|Desistente|Transferido)$/.test(i.sit || '');
+// 1ª cota paga líquida: quem pagou e foi cancelado no Totvs sai da conta.
+const pagoTv = i => i.pagoM || i.pagoP;
+const pagoVivo = i => pagoTv(i) && !(i.ra && encerradoTv(i));
+// Lançado no Totvs, depurado: matrícula viva, ou pendente de quem já pagou.
+const lancadoTv = i => i.ra && !encerradoTv(i) && (i.matriculado || i.pre || pagoTv(i));
 function contarEscopo(){
   const todos = [];
   cap.listas.forEach(l => noEscopo(l).forEach(i => todos.push({ ...i, cat:l.id })));
   const idsExig = (cap.exigencia && cap.exigencia.ids) || [];
   return {
     total: todos.length,
-    totvs: todos.filter(i=>i.ra).length,
+    totvs: todos.filter(lancadoTv).length,
+    pagoCancel: todos.filter(i=>pagoTv(i) && i.ra && encerradoTv(i)).length,
+    conta: (() => { const vivo = i => i.matriculado || i.pre;
+      return { pagos: todos.filter(pagoTv).length,
+        cancelados: todos.filter(i=>pagoTv(i) && i.ra && encerradoTv(i)).length,
+        faltaLancar: todos.filter(i=>pagoTv(i) && !i.ra).length,
+        faltaConcluir: todos.filter(i=>pagoTv(i) && i.ra && !encerradoTv(i) && !vivo(i)).length,
+        bolsistas: todos.filter(i=>vivo(i) && !pagoTv(i) && i.bolsista).length,
+        isentas: todos.filter(i=>vivo(i) && !pagoTv(i) && i.cotaIsenta).length,
+        semCobranca: todos.filter(i=>vivo(i) && !pagoTv(i) && i.semCobrancaCota).length,
+        aVencer: todos.filter(i=>vivo(i) && !pagoTv(i) && !i.bolsista && !i.cotaIsenta && !i.semCobrancaCota && !i.cotaVencida).length,
+        semCota: todos.filter(i=>vivo(i) && !pagoTv(i) && !i.bolsista && !i.cotaIsenta && !i.semCobrancaCota && i.cotaVencida).length,
+        matPre: todos.filter(vivo).length }; })(),
     totvsOk: todos.filter(i=>i.ra && (i.matriculado || i.pre)).length,
     vaos: cap.vaos.map(v => todos.filter(VAO[v.f]).length),
-    totvsCancel: todos.filter(i=>i.ra && i.cat==='totvs_cancel').length,
-    pagos: todos.filter(i=>i.pagoM||i.pagoP).length,
-    pagoM: todos.filter(i=>i.pagoM).length,
-    pagoP: todos.filter(i=>i.pagoP && !i.pagoM).length,
+    totvsCancel: todos.filter(i=>i.ra && encerradoTv(i)).length,
+    pagos: todos.filter(pagoVivo).length,
+    pagoM: todos.filter(i=>pagoVivo(i) && i.pagoM).length,
+    pagoP: todos.filter(i=>pagoVivo(i) && i.pagoP && !i.pagoM).length,
     parciais: todos.filter(i=>i.parcial).length,
     planilha: todos.filter(i=>i.plan).length,
     matriculados: contaCat('matriculado'),
@@ -982,10 +1051,9 @@ function kpis(){
     : k.sel.tipo==='totvs' ? e.totvs
     : contaCat(k.sel.ids[0]);
   const subKpi = k => k.sel.tipo==='pago'
-    ? e.pagoM+' Marketplace · '+e.pagoP+' Portal'+(e.parciais?' · '+e.parciais+(e.parciais>1?' parciais':' parcial'):'')
+    ? e.pagoM+' Marketplace · '+e.pagoP+' Portal'+(e.pagoCancel?' · '+e.pagoCancel+' cancelados no Totvs fora da conta':'')
     : k.sel.tipo==='totvs'
-    ? e.totvsOk+' já fecharam · '+(e.totvs-e.totvsOk-e.totvsCancel)+' ainda pendentes'+
-      (e.totvsCancel ? ' · '+e.totvsCancel+' cancelados' : '')
+    ? e.totvsOk+' já fecharam · '+(e.totvs-e.totvsOk)+' pagaram e estão pendentes'
     : k.sb;
   const caixa = (k,idx) =>
     '<button class="kpi k-'+k.k+'" type="button" data-k="'+idx+'" aria-pressed="'+(fkpi===idx)+'">'+
@@ -1014,6 +1082,16 @@ function kpis(){
     'que acontecem. Os números laranja entre elas são quem <b>parou ali</b> e não passou para a '+
     'etapa seguinte — é neles que a unidade age. Clique em qualquer número para ver a lista de '+
     'alunos.</span>';
+  const c = e.conta;
+  const fecha = c.pagos - c.cancelados - c.faltaLancar - c.faltaConcluir + c.bolsistas + c.isentas + c.semCobranca + c.aVencer + c.semCota === c.matPre;
+  const pc = (v, t, cls) => '<span class="p'+(cls?' '+cls:'')+'"><b>'+nf(v)+'</b><span>'+t+'</span></span>';
+  const op = o => '<span class="op">'+o+'</span>';
+  document.getElementById('conta').innerHTML = '<span class="t">A conta</span>' +
+    pc(c.pagos, 'pagaram a 1ª cota') + op('−') + pc(c.cancelados, 'cancelados no Totvs') +
+    op('−') + pc(c.faltaLancar, 'falta lançar') + op('−') + pc(c.faltaConcluir, 'falta concluir') +
+    op('+') + pc(c.bolsistas, 'bolsistas') + op('+') + pc(c.isentas, '1ª cota isenta') + op('+') + pc(c.semCobranca, 'sem cota lançada') + op('+') + pc(c.aVencer, '1ª cota a vencer') + op('+') + pc(c.semCota, '1ª cota vencida') +
+    op('=') + pc(c.matPre, 'matrículas + pré', 'fim' + (fecha ? '' : ' nao')) +
+    '<span class="ok'+(fecha?'':' nao')+'">'+(fecha ? '✓ bate' : '✗ não bate')+'</span>';
 }
 document.getElementById('kpis').addEventListener('click',e=>{
   const b=e.target.closest('.kpi'), v=e.target.closest('.vao');
@@ -1092,7 +1170,8 @@ const buscas={};
 // pendência — erros de lançamento e listas por problema. Escolhendo a unidade
 // no chip, tudo aparece; o que muda é só o que a rede soma. Está aqui, numa
 // lista, porque isso é decisão de quem acompanha e muda com o tempo.
-const FORA_DO_TOTAL = ['TJ'];
+// A Tijuca saiu do painel inteiro em 05/12/2026 (o motor já não lê os alunos dela).
+const FORA_DO_TOTAL = [];
 const naRede = i => !FORA_DO_TOTAL.includes(i.u);
 const nomesFora = () => FORA_DO_TOTAL.map(c => CODE[c] || c).join(' e ');
 
@@ -1100,9 +1179,9 @@ function itensDe(l){
   let it = uni ? l.itens.filter(i=>i.u===uni) : l.itens.filter(naRede);
   if(fkpi!==null){
     const sel=cap.kpi[fkpi].sel;
-    if(sel.tipo==='pago') it = it.filter(i=>i.pagoM||i.pagoP);
+    if(sel.tipo==='pago') it = it.filter(pagoVivo);
     else if(sel.tipo==='plan') it = it.filter(i=>i.plan);
-    else if(sel.tipo==='totvs') it = it.filter(i=>i.ra);
+    else if(sel.tipo==='totvs') it = it.filter(lancadoTv);
     else if(sel.tipo==='cat' && !sel.ids.includes(l.id)) it = [];
   }
   if(fvao!==null) it = it.filter(i => VAO[cap.vaos[fvao].f]({ ...i, cat:l.id }));
@@ -1177,8 +1256,9 @@ function linhasDeBases(){
   const porRa = new Map();
   cap.listas.forEach(l => l.itens.forEach(i => { if(i.ra && !porRa.has(i.ra)) porRa.set(i.ra, i); }));
   return BASES.grupos.map((g, k) => {
-    const it = (uni ? g.alunos.filter(() => g.u === uni) : g.alunos)
-      .map(a => porRa.get(a.ra)).filter(Boolean);
+    // Grupo de uma unidade (Intellectus) ou de todas (Bolsistas, g.u vazio).
+    const it = (uni && g.u ? g.alunos.filter(() => g.u === uni) : g.alunos)
+      .map(a => porRa.get(a.ra)).filter(i => i && (!uni || i.u === uni));
     if(!it.length) return '';
     const idx = 'bas' + k, aberto = !!abertos[idx];
     return '<div class="grupo">'+
@@ -1359,6 +1439,15 @@ function detalhe(id, i){
       (x.baixado ? '<span class="pg">baixada</span>' : x.zerada ? '<span class="pg">zerada com bolsa</span>' : '<span class="ab">em aberto</span>') +
       '</span>').join('');
   }
+  if(id === 'sem_cota_paga'){
+    // Origem pela Layers: sem pedido lá, a cota é do portal (baixa automática).
+    return '<span class="lanc">' + (!i.pg
+        ? '<b>Portal' + (i.parcelada ? ', parcelada' : '') + '</b> · sem pedido na Layers, baixa automática: <span class="ab">inadimplência</span>'
+        : '<b>Layers</b> · pedido ' + esc(i.pg) + ', baixa manual: <span class="ab">conferir</span>') + '</span>' +
+      (i.entradas || []).map(x =>
+        '<span class="lanc">' + brl2(x.valor) + ' · vence ' + esc(String(x.venc || '').slice(0,5)) + ' · ' +
+        (x.baixado ? '<span class="pg">paga</span>' : '<span class="ab">em aberto</span>') + '</span>').join('');
+  }
   if(id === 'sem_plano_ano')
     return '<span class="lanc">entrada lançada, <span class="ab">mensalidades não</span></span>';
   return '<span class="lanc"><span class="ab">nenhum lançamento</span></span>';
@@ -1397,6 +1486,7 @@ for(const k of ['cap','rem','casa']){
 
 function desenhar(){
   chipsUnidade(); panorama(); curva(); kpis(); placar(); secaoErros(); listas(); renovacao(); casaSecao();
+  totalGeral(); qualidade();
   const foraListas = uni ? 0 : (() => { const s = new Set();
     cap.listas.forEach(l => l.itens.filter(i => !naRede(i)).forEach(i => s.add(i.ra || i.nome)));
     return s.size; })();
@@ -1460,7 +1550,9 @@ function renovacao(){
     (pre ? '<i style="width:' + Math.max(pc - pcRen, 0.4) + '%;background:var(--info);opacity:.38"></i>' : '');
   const tk = uni ? alvo.ticket : R.ticket;
   const nt = uni ? alvo.nTicket : R.nTicket;
+  const nbol = uni ? (alvo.bolsistas || 0) : (R.bolsistas || 0);
   document.getElementById('remLeg').innerHTML = parteAParte(renov, pre) +
+    (nbol ? '<span><b>' + nf(nbol) + '</b> bolsistas integrais</span>' : '') +
     (tk ? '<span><b>' + brl2(tk) + '</b> ticket mediano · base de ' + nf(nt) + ' de ' + nf(feito) + '</span>'
         : '<span>ticket sem base de cálculo</span>');
 
@@ -1537,7 +1629,7 @@ function casaSecao(){
   document.getElementById('casaBig').textContent = nf(irreg.length);
   document.getElementById('casaA').textContent = 'inconsistências' + (u ? ' · ' + CODE[u] : '');
   document.getElementById('casaB').textContent = nf(daUni.length - irreg.length) + ' rematriculados de fato';
-  document.getElementById('casaLeg').innerHTML = ['migrado', 'ra2026'].map(k =>
+  document.getElementById('casaLeg').innerHTML = ['migrado', 'ra2026'].filter(k => k === 'migrado' || daUni.some(i => i.classe === k)).map(k =>
     '<span><b>' + daUni.filter(i => i.classe === k).length + '</b> ' + CASA_CLASSE[k].t.toLowerCase() + '</span>').join('');
   if(aba !== 'casa') return;
   /* filtro */
@@ -1548,7 +1640,7 @@ function casaSecao(){
       CASA_FILTRO[k].t + '<span class="c">' + n + '</span></button>'; }).join('');
   const lista = daUni.filter(CASA_FILTRO[casaF].f);
   document.getElementById('casaHint').textContent = (u ? CODE[u] : 'Rede toda') + ' · Totvs de ' +
-    (C.geradoEm || '').split('-').reverse().join('/') + ' · ' + nf(C.nAtivos || 0) + ' alunos ativos em 2026 no rol';
+    (C.geradoEm || '').split('-').reverse().join('/') + ' · ' + nf(C.nAtivos || 0) + (C.com2026 ? ' alunos matriculados em 2026' : ' alunos ativos em 2026 no rol');
   document.getElementById('casaRes').innerHTML = Object.keys(CASA_CLASSE).map(k =>
     '<div class="k"><b style="color:' + CASA_CLASSE[k].cor + '">' + daUni.filter(i => i.classe === k).length +
       '</b><span><b style="display:inline;font:inherit;color:var(--ink)">' + CASA_CLASSE[k].t + '</b> · ' +
@@ -1618,11 +1710,34 @@ function detalheRem(id, i){
   return '<span class="lanc">' + esc(i.serie || '') + '</span>';
 }
 
+/* ---------- total de matrículas 2027 ---------- */
+// Captação + renovação + aluno da casa lançado como matrícula: todo aluno com
+// matrícula 2027 viva (Matriculado ou Pré-Matriculado) no Totvs, contado uma
+// vez. O motor já tira da captação o aluno da casa, então as três partes não
+// se sobrepõem. O rematriculado de fato está na renovação e não entra de novo.
+function totalGeral(){
+  const e = contarEscopo();
+  const capF = e.matriculados + e.pre;
+  const R = D.rem;
+  const rp = R ? (uni ? (R.placar.find(p => p.code === uni) || { renovados:0, pre:0 }) : R) : null;
+  const remF = rp ? rp.renovados + rp.pre : 0;
+  const casaF_ = D.casa ? casaIrregulares(D.casa.itens.filter(i => !uni || i.u === uni)).length : 0;
+  const tot = capF + remF + casaF_;
+  const fechadas = e.matriculados + (rp ? rp.renovados : 0);
+  document.getElementById('totBig').textContent = nf(tot);
+  document.getElementById('totA').textContent = (uni ? CODE[uni] : 'Rede toda') + ' · matrículas e pré-matrículas';
+  document.getElementById('totB').textContent = nf(fechadas) + ' fechadas · ' + nf(tot - fechadas) + ' pré ou da casa';
+  document.getElementById('totLeg').innerHTML =
+    '<span><b>' + nf(capF) + '</b> captação</span>' +
+    '<span><b>' + nf(remF) + '</b> renovação</span>' +
+    '<span><b>' + nf(casaF_) + '</b> aluno da casa como matrícula</span>';
+}
+
 function qualidade(){
   const q = D.qualidade || {};
   const conferir = [].concat(
-    (q.casaComoMatricula || []).map(x => ({ ...x, motivo: 'tem linha de rematrícula' })),
-    (q.tipoAConferir || []));
+    (q.casaComoMatricula || []).map(x => ({ ...x, motivo: x.motivo || 'tem linha de rematrícula' })),
+    (q.tipoAConferir || [])).map(x => ({ ...x, u: x.u || Object.keys(CODE).find(c => CODE[c] === x.unidade) || x.unidade }));
   const partes = [];
   if(q.cadastrosTeste) partes.push(nf(q.cadastrosTeste) + ' cadastros de teste removidos');
   if(q.complementares) partes.push(nf(q.complementares) + ' matrículas de Semi-Integral fora da captação (é contrato por cima da matrícula regular)');
@@ -1633,18 +1748,28 @@ function qualidade(){
   const resp = q.pedidoNoNomeDoResponsavel || [];
   if(resp.length) partes.push(nf(resp.length) + ' pedido' + (resp.length>1?'s':'') + ' da Layers no nome do responsável, ligado' + (resp.length>1?'s':'') + ' ao aluno pelo CPF (' + resp.map(function(x){return esc(x.aluno)}).join(', ') + ')');
   let h = '<div class="nota" style="border-top:0">' + (partes.join(' · ') || 'sem avisos') + '</div>';
-  if(conferir.length){
-    h += '<div class="nota"><b>Tipo de matrícula a conferir · ' + conferir.length + '</b> — aluno da casa lançado como matrícula nova. ' +
-      'Fica fora da captação até a unidade corrigir o tipo no Totvs.</div>' +
-      '<div class="scroll"><table><thead><tr><th>Unidade</th><th>Aluno</th><th>RA</th><th>Situação</th><th>Série</th><th>Por quê</th></tr></thead><tbody>' +
-      conferir.map(x => '<tr><td>' + esc(x.unidade || '') + '</td><td>' + esc(x.aluno || '') + '</td><td>' + esc(x.ra || '') +
-        '</td><td>' + esc(x.sit || '') + '</td><td>' + esc(x.serie || '') + '</td><td>' + esc(x.motivo || '') + '</td></tr>').join('') +
-      '</tbody></table></div>';
+  // Agrupado por unidade: a lista corrida não servia para cobrar ninguém.
+  const porU = {};
+  conferir.filter(x => !uni || x.u === uni).forEach(x => (porU[x.u] = porU[x.u] || []).push(x));
+  const us = ORDER.filter(c => porU[c]).concat(Object.keys(porU).filter(c => !ORDER.includes(c)));
+  const nConf = us.reduce((a, c) => a + porU[c].length, 0);
+  if(nConf){
+    const vivo = x => /^(Matriculado|Pré-Matriculado|Reserva de vaga - (Matriculado|Pré-Mat))$/.test(x.sit || '');
+    h += '<div class="nota"><b>Tipo de matrícula a conferir · ' + nf(nConf) + ' alunos em ' + us.length + (us.length > 1 ? ' unidades' : ' unidade') +
+      '</b> — aluno da casa (matriculado em 2026) lançado como MATRÍCULA em vez de REMATRÍCULA. ' +
+      'Fica fora da captação até a unidade corrigir o tipo no Totvs. Os que já estão Matriculados ou Pré-Matriculados são o erro grave do cartão vermelho.</div>' +
+      us.map(c => { const l = porU[c].slice().sort((a, b) => (vivo(b) - vivo(a)) || String(a.aluno).localeCompare(String(b.aluno), 'pt'));
+        const nv = l.filter(vivo).length;
+        return '<details class="q-uni"' + (uni ? ' open' : '') + '><summary><b>' + esc(CODE[c] || c) + '</b> · ' + nf(l.length) +
+          (l.length > 1 ? ' alunos' : ' aluno') + (nv ? ' · <span class="ab">' + nf(nv) + ' com matrícula viva</span>' : '') + '</summary>' +
+          '<div class="scroll"><table><thead><tr><th>Aluno</th><th>RA</th><th>Situação</th><th>Série</th><th>Por quê</th></tr></thead><tbody>' +
+          l.map(x => '<tr><td>' + esc(x.aluno || '') + '</td><td>' + esc(x.ra || '') + '</td><td>' + esc(x.sit || '') +
+            '</td><td>' + esc(x.serie || '') + '</td><td>' + esc(x.motivo || '') + '</td></tr>').join('') +
+          '</tbody></table></div></details>'; }).join('');
   }
   document.getElementById('qualidade').innerHTML = h;
 }
 
-qualidade();
 desenhar();
 </script>
 
