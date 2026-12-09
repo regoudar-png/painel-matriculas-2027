@@ -280,7 +280,7 @@ function gravarParaOPainel(intel, bols) {
     fonte: DIA,
     grupos: BX.GRUPOS.map(g => ({ id:g.id, chip:g.chip, u:g.u, nome:g.nome, rot:g.rot, t:g.t, d:g.d,
       naLista: (porId[g.id] || []).length,
-      alunos: (porId[g.id] || []).filter(o => o.efetivada).map(BX.linhaDoPainel) }))
+      alunos: BX.umPorRA((porId[g.id] || []).filter(o => o.efetivada)).map(BX.linhaDoPainel) }))
   };
   // Lista que não veio não zera o grupo: fica a última conferida, com a data
   // dela à vista no painel. Zerar seria apagar informação boa por descuido.

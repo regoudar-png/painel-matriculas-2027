@@ -109,8 +109,28 @@ function lerIntellectus(wb) {
         cotaProp: num(l[8]), mensProp: num(l[9]) });
     }
   }
-  return fora;
+  // A planilha da unidade repete aluno — às vezes na mesma aba, às vezes nas
+  // duas (lista de 08/12: seis nomes em dobro). Repetido viraria duas linhas
+  // casando com o mesmo RA e contaria duas vezes. Fica uma linha por nome: a
+  // marcada pela unidade, completada com o que só a outra trazia.
+  const unicos = new Map();
+  for (const x of fora) {
+    const y = unicos.get(x.n);
+    if (!y) { unicos.set(x.n, x); continue; }
+    const [a, b] = (x.marcado && !y.marcado) ? [x, y] : [y, x];
+    for (const k of ['turma', 'serie', 'anuIntel', 'desconto', 'anuidade', 'cotaProp', 'mensProp'])
+      if (!a[k] && b[k]) a[k] = b[k];
+    a.atendido = a.atendido || b.atendido; a.marcado = a.marcado || b.marcado;
+    a.lancado = a.lancado || b.lancado;
+    unicos.set(x.n, a);
+  }
+  return [...unicos.values()];
 }
+
+// Dois nomes da lista podem casar com a mesma pessoa no Totvs: conta uma vez.
+const umPorRA = xs => { const vistos = new Set();
+  return xs.filter(o => { const ra = o.cand && o.cand.ra; if (!ra) return true;
+    if (vistos.has(ra)) return false; vistos.add(ra); return true; }); };
 
 /* Os bolsistas sociais: uma coluna de nomes embaixo do título. */
 function lerBolsistas(wb) {
@@ -204,7 +224,7 @@ function montarBases(fontes, parecenca, fonteNome) {
     const todos = lista.length ? analisar(lista, totvs, porRA, g.uni, parecenca) : [];
     return { id:g.id, chip:g.chip, u:g.u, nome:g.nome, rot:g.rot, t:g.t, d:g.d,
       naLista: lista.length,
-      alunos: todos.filter(o => o.efetivada).map(linhaDoPainel), todos };
+      alunos: umPorRA(todos.filter(o => o.efetivada)).map(linhaDoPainel), todos };
   });
   return { geradoEm: new Date().toISOString().slice(0, 10), fonte: fonteNome || null,
     grupos: grupos.map(g => { const { todos, ...resto } = g; return resto; }),
@@ -213,4 +233,4 @@ function montarBases(fontes, parecenca, fonteNome) {
 
 if (typeof module !== 'undefined' && module.exports)
   module.exports = { montarBases, analisar, lerTotvs, lerFinanceiro, financeiro,
-    lerIntellectus, lerBolsistas, EFETIVOU, norm, serieDe, GRUPOS, linhaDoPainel, lerListas };
+    lerIntellectus, lerBolsistas, EFETIVOU, norm, serieDe, GRUPOS, linhaDoPainel, lerListas, umPorRA };
