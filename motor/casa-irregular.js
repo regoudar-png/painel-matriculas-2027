@@ -20,6 +20,10 @@
  * RA MT26 deixam de decidir: quem em 2026 só foi cancelado ou pendente é
  * ex-aluno e volta como captação. A classe ra2026 some.
  *
+ * Desde 10/12/2026, quem fez a 3ª série em 2026 e entrou em curso (PV ou PM) é
+ * captação e não aparece aqui, salvo se tiver também rematrícula efetivada. A
+ * mesma regra está em cruzar.js (lerTotvs).
+ *
  * Funciona no Node e no navegador: recebe as planilhas já lidas ({abas}). */
 
 const CASA_UNI = [['NOVA IGUA', 'NI'], ['TAQUARA', 'TQ'], ['CAXIAS', 'CX'], ['BANGU', 'BG'],
@@ -105,9 +109,11 @@ function casaIrregular(cad, fin, mkt, rol, hoje, a2026) {
   // Base de 2026: RA → unidade de 2026, só de quem estava matriculado.
   const A = casaAba(a2026, ['RA', 'SITUACAO 2026']);
   const mat2026 = A ? new Map() : null;
+  const terceira2026 = new Set();
   if (A) for (const r of A.linhas) {
     const st = String(A.c(r, 'SITUACAO 2026') || '');
     if (!/^(Matriculado|Pré-Matriculado|Reserva de vaga - (Matriculado|Pré-Mat))$/.test(st)) continue;
+    if (String(A.c(r, 'SERIE 2026') || '').trim() === '3S') terceira2026.add(String(A.c(r, 'RA') || '').trim().toUpperCase());
     mat2026.set(String(A.c(r, 'RA') || '').trim().toUpperCase(), casaUnidade(A.c(r, 'UNIDADE 2026')));
   }
 
@@ -139,8 +145,11 @@ function casaIrregular(cad, fin, mkt, rol, hoje, a2026) {
   for (const [ra, rs] of porRA) {
     // RA de 2027 não estudou em 2026 — salvo quando a base de 2026 diz que sim.
     if (ra >= 'MT27' && !(mat2026 && mat2026.has(ra.toUpperCase()))) continue;
+    const formado = terceira2026.has(ra.toUpperCase()) &&
+      !rs.some(r => T.c(r, 'TIPO MATRICULA') === 'REMATRÍCULA' && casaEfetiva(T.c(r, 'SITUACAO MATRICULA')));
     const mats = rs.filter(r => T.c(r, 'TIPO MATRICULA') === 'MATRÍCULA' && casaEfetiva(T.c(r, 'SITUACAO MATRICULA'))
-      && String(T.c(r, 'CURSO') || '').trim() !== 'CCT' && !/semi-?integral/i.test(String(T.c(r, 'GRADE') || '')));
+      && String(T.c(r, 'CURSO') || '').trim() !== 'CCT' && !/semi-?integral/i.test(String(T.c(r, 'GRADE') || ''))
+      && !(formado && /^(PV|PM)$/.test(String(T.c(r, 'CURSO') || '').trim())));
     if (!mats.length) continue;
     const hr = casaHash(ra), ra26 = ra.slice(0, 4) === 'MT26';
     const rem = rs.filter(r => T.c(r, 'TIPO MATRICULA') === 'REMATRÍCULA');

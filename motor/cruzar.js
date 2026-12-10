@@ -178,7 +178,12 @@ function lerTotvs(caminho, casa2026){
   const ra = r => String(r[12] || '').trim().toUpperCase();
   //    Com a base de 2026 ela decide sozinha (mais a rematrícula efetivada, que
   //    faz da matrícula uma duplicata); sem ela, vale a linha de rematrícula.
-  const casa = r => codigoTotvs(r[1]) === 'AM' ? remEfetiva.has(r[12])
+  //    Segunda exceção, da coordenação (10/12/2026): quem fez a 3ª série em 2026
+  //    e entrou em curso (pré-vestibular PV ou pré-militar PM) é captação. Ele se
+  //    formou; não havia rematrícula a fazer. A mesma regra está em casa-irregular.js.
+  const formadoEmCurso = r => { const a = casa2026 && casa2026.get(ra(r));
+    return !!(a && a.terceira) && /^(PV|PM)$/.test(String(r[4] || '').trim()); };
+  const casa = r => codigoTotvs(r[1]) === 'AM' || formadoEmCurso(r) ? remEfetiva.has(r[12])
     : casa2026 ? (casa2026.has(ra(r)) || remEfetiva.has(r[12])) : daCasa.has(r[12]);
   const semLiberadas = dados.filter(r => r[10] === 'MATRÍCULA' && !complementar(r) && !casa(r));
   relato.rematricula = dados.filter(r => r[10] !== 'MATRÍCULA').length;
@@ -271,7 +276,11 @@ function lerAlunos2026(x){
   for(const r of T.linhas){
     const ra = String(T.c(r, 'RA') || '').trim().toUpperCase();
     if(!ra || !SIT_2026_ATIVA.has(String(T.c(r, 'SITUACAO 2026') || '').trim())) continue;
-    mapa.set(ra, { unidade: codigoTotvs(T.c(r, 'UNIDADE 2026')), serie: T.c(r, 'SERIE 2026') || '' });
+    // O aluno pode ter mais de uma linha (a 3ª série e um curso complementar):
+    // basta uma delas ser 3ª série.
+    const serie = String(T.c(r, 'SERIE 2026') || '').trim(), ant = mapa.get(ra);
+    mapa.set(ra, { unidade: codigoTotvs(T.c(r, 'UNIDADE 2026')), serie,
+      terceira: serie === '3S' || !!(ant && ant.terceira) });
   }
   return mapa;
 }

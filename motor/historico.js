@@ -60,8 +60,10 @@ if(!tudo && fs.existsSync(SAIDA)){
   try{ const j = JSON.parse(fs.readFileSync(SAIDA, 'utf8'));
     if(j && Array.isArray(j.dias)) antigos = j.dias; }catch(e){}
 }
-// Ponto calculado com a regra antiga de aluno da casa é refeito quando a base de 2026 chega.
-if (a2026) antigos = antigos.filter(x => x.regra === 2026);
+// Ponto calculado com a regra antiga de aluno da casa é refeito. Mudou a regra,
+// muda REGRA: 2026.1 = 3ª série de 2026 em curso (PV/PM) é captação (10/12/2026).
+const REGRA = 2026.1;
+if (a2026) antigos = antigos.filter(x => x.regra === REGRA);
 const jaTem = new Set(antigos.map(x => x.d));
 const faltam = fila.filter(p => !jaTem.has(p.d));
 
@@ -84,7 +86,7 @@ for (const p of faltam) {
   const pnl = M.montar(r, null, {});
   const rp = (pnl.rem && pnl.rem.placar) || [];
   const ponto = {
-    d: p.d, regra: a2026 ? 2026 : 1,
+    d: p.d, regra: a2026 ? REGRA : 1,
     cap:    porUni(pnl.cap.placar, 'mat'),
     capPre: porUni(pnl.cap.placar, 'pre'),
     rem:    porUni(rp, 'renovados'),
